@@ -20,7 +20,7 @@ When an item is confirmed, edit the JSON file and remove its path from `review.p
 | Name, descriptor, primary and secondary taglines | Site-wide |
 | Fairmont Shark: client, industry (Clean Technology & Electric Mobility), project (Digital Experience and Web Development), live site sharksolarsystems.com | Work, case study |
 | UValid: platform and website developed by Synapse; project (Digital Platform and Web Development) | Work, case study, ecosystem |
-| Stark Microfinance Bank: one of Synapse's own products; Synapse delivered its digital banking platform, digital experience and website | Work, case study, ecosystem |
+| Stark Microfinance Bank: one of Synapse's own products; Synapse delivered its digital banking platform, digital experience and website; live site starkapp.com.ng | Work, case study, ecosystem |
 | Homepage copy: hero, philosophy manifesto and section titles | Home |
 | Page titles: About, Contact and the Ecosystem subtitle | About, Contact, Solutions |
 
@@ -33,7 +33,6 @@ When an item is confirmed, edit the JSON file and remove its path from `review.p
 | Legal entity name, company number, registered address, jurisdiction, privacy contact | `company.json → legal` | Used in the footer, Privacy Policy and Terms. Governing law appears only once a jurisdiction is set. |
 | UValid website URL | `projects/uvalid.json → liveUrl`, `ecosystem/uvalid.json → url` | The live-site links stay hidden until set. |
 | UValid industry | `projects/uvalid.json → industry` | |
-| Stark Microfinance Bank website URL | `projects/stark.json → liveUrl`, `ecosystem/stark.json → url` | To be added; then run `npm run capture -- stark`. |
 | Stark Microfinance Bank: purpose, features, logo | `ecosystem/stark.json` | |
 | Project screenshots | `projects/*.json → media` | The live sites could not be reached from the build environment. Run `npm run capture` (see README). Until then, the device frames show typographic covers. |
 | Technology stack and outcomes for all projects | `projects/*.json → caseStudy.stack / outcomes` | Hidden until supplied. **Use only confirmed results.** |

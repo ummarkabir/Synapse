@@ -12,7 +12,7 @@
     "type": "internal-product",
     "statement": "One of Synapse's own products."
   },
-  "url": null,
+  "url": "https://starkapp.com.ng/",
   "logo": null,
   "identity": {
     "background": "#E6E6E0",
@@ -30,10 +30,9 @@
     "pending": [
       "purpose",
       "features",
-      "url",
       "logo",
       "identity"
     ],
-    "notes": "Verified: Stark Microfinance Bank is one of Synapse's own products; Synapse delivered its digital banking platform, digital experience and website. Add its purpose, core features, website and brand assets. The visual identity is a Synapse-authored placeholder."
+    "notes": "Verified: Stark Microfinance Bank (starkapp.com.ng) is one of Synapse's own products; Synapse delivered its digital banking platform, digital experience and website. Add its purpose, core features and brand assets. The visual identity is a Synapse-authored placeholder."
   }
 }

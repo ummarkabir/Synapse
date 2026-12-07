@@ -10,7 +10,7 @@
   "filters": ["digital-platforms", "websites"],
   "capabilities": ["web-digital-experiences", "software-engineering"],
   "year": null,
-  "liveUrl": null,
+  "liveUrl": "https://starkapp.com.ng/",
   "summary": "A digital banking platform and website for Stark Microfinance Bank, one of Synapse's own products.",
   "theme": {
     "background": "#11110F",
@@ -67,7 +67,6 @@
   "review": {
     "status": "draft",
     "pending": [
-      "liveUrl",
       "theme",
       "media",
       "year",
@@ -81,6 +80,6 @@
       "caseStudy.stack",
       "caseStudy.outcomes"
     ],
-    "notes": "Verified: Stark Microfinance Bank is one of Synapse's own products, and Synapse delivered its digital banking platform, digital experience and website. The website address is to be added — then run `npm run capture -- stark`. Theme colours are Synapse-authored placeholders. Everything else is draft copy for confirmation; outcomes and technology stack stay hidden until confirmed."
+    "notes": "Verified: Stark Microfinance Bank is one of Synapse's own products, and Synapse delivered its digital banking platform, digital experience and website (starkapp.com.ng). Run `npm run capture -- stark` to add real screenshots. Theme colours are Synapse-authored placeholders. Everything else is draft copy for confirmation; outcomes and technology stack stay hidden until confirmed."
   }
 }
