@@ -1,0 +1,33 @@
+{
+  "slug": "uvalid",
+  "name": "UValid",
+  "order": 2,
+  "published": true,
+  "category": "Digital Platform",
+  "summary": "A digital platform developed by Synapse.",
+  "overview": "UValid is a digital platform whose product and website were developed by Synapse. It sits within the Synapse ecosystem as a working example of design and engineering applied to a live product.",
+  "purpose": "UValid's purpose, audience and the problem it solves will be described here once confirmed.",
+  "features": [],
+  "relationship": {
+    "type": "unconfirmed",
+    "statement": "Platform developed by Synapse."
+  },
+  "url": null,
+  "logo": null,
+  "identity": {
+    "background": "#10141D",
+    "foreground": "#EDF1F8",
+    "accent": "#A9C2FF",
+    "pattern": "rings"
+  },
+  "relatedProject": "uvalid",
+  "seo": {
+    "title": "UValid — Synapse Ecosystem",
+    "description": "UValid is a digital platform developed by Synapse and part of the Synapse ecosystem."
+  },
+  "review": {
+    "status": "draft",
+    "pending": ["category", "overview", "purpose", "features", "relationship.type", "url", "logo", "identity"],
+    "notes": "Verified: Synapse developed UValid's platform and website. Confirm whether UValid is an internally developed product, an affiliated business or a client platform, and add its purpose, core features, website and brand assets."
+  }
+}

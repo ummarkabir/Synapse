@@ -1,0 +1,14 @@
+{
+  "navigation": [
+    { "label": "About", "href": "/about" },
+    { "label": "Solutions", "href": "/solutions" },
+    { "label": "Our Work", "href": "/work" }
+  ],
+  "cta": { "label": "Get in touch", "href": "/contact" },
+  "sections": {
+    "insights": false,
+    "news": false,
+    "careers": false,
+    "lab": false
+  }
+}

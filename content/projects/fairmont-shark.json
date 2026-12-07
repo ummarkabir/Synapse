@@ -1,0 +1,84 @@
+{
+  "slug": "fairmont-shark",
+  "title": "Fairmont Shark",
+  "client": "Fairmont Shark",
+  "order": 1,
+  "published": true,
+  "featured": true,
+  "industry": "Clean Technology & Electric Mobility",
+  "category": "Digital Experience and Web Development",
+  "filters": ["websites"],
+  "capabilities": ["web-digital-experiences"],
+  "year": null,
+  "liveUrl": "https://sharksolarsystems.com/",
+  "summary": "A digital presence for a business working at the meeting point of clean energy and electric mobility.",
+  "theme": {
+    "background": "#0E1613",
+    "foreground": "#EEF2EC",
+    "accent": "#9BE7C9",
+    "pattern": "flow"
+  },
+  "media": {
+    "desktop": null,
+    "mobile": null,
+    "gallery": []
+  },
+  "caseStudy": {
+    "overview": {
+      "company": "Fairmont Shark works across clean technology and electric mobility, sectors where customers are often weighing new technology for the first time.",
+      "project": "Synapse delivered the digital experience and web development for Fairmont Shark's website, live at sharksolarsystems.com."
+    },
+    "objectives": [
+      "Present Fairmont Shark's clean-technology and electric-mobility offering with clarity and authority.",
+      "Establish a credible, contemporary digital presence for a forward-looking sector.",
+      "Give prospective customers a clear route from first visit to enquiry."
+    ],
+    "challenges": [
+      "Explaining technical products to audiences with very different levels of familiarity.",
+      "Balancing technical depth with a short, uncluttered customer journey.",
+      "Performing reliably across devices and connection speeds."
+    ],
+    "contribution": [
+      { "title": "Digital experience", "body": "Information architecture, user journeys and interface design for the website." },
+      { "title": "Web development", "body": "Front-end and platform build, responsive implementation and launch." }
+    ],
+    "approach": {
+      "intro": "We treated the website as a working tool rather than a brochure: every page had to help a visitor understand the offering and decide what to do next.",
+      "steps": [
+        { "title": "Understand", "body": "Clarify the offering, the audiences it serves and the questions they arrive with." },
+        { "title": "Structure", "body": "Organise products and services into a hierarchy that is quick to scan and easy to navigate." },
+        { "title": "Design", "body": "Develop a clean, contemporary interface that lets the technology speak with confidence." },
+        { "title": "Build", "body": "Engineer a responsive, performant website and prepare it for launch." }
+      ]
+    },
+    "features": [
+      { "title": "Responsive by design", "body": "Layouts that adapt to desktop, tablet and mobile without losing hierarchy." },
+      { "title": "Structured offering", "body": "Products and services presented in a clear, navigable structure." },
+      { "title": "Clear enquiry routes", "body": "Calls to action placed where visitors are ready to make contact." }
+    ],
+    "stack": [],
+    "outcomes": []
+  },
+  "seo": {
+    "title": "Fairmont Shark — Case Study",
+    "description": "Digital experience and web development for Fairmont Shark, a business working across clean technology and electric mobility."
+  },
+  "review": {
+    "status": "draft",
+    "pending": [
+      "summary",
+      "theme",
+      "media",
+      "year",
+      "caseStudy.overview.company",
+      "caseStudy.objectives",
+      "caseStudy.challenges",
+      "caseStudy.contribution",
+      "caseStudy.approach",
+      "caseStudy.features",
+      "caseStudy.stack",
+      "caseStudy.outcomes"
+    ],
+    "notes": "Verified: client name, industry, project category, live URL, and that Synapse developed the website. Everything else is draft copy for confirmation. Outcomes and technology stack stay hidden until confirmed. Stage colours are Synapse-authored placeholders; align with the client's brand. Run `npm run capture` to add real screenshots."
+  }
+}

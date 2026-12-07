@@ -1,0 +1,66 @@
+{
+  "hero": {
+    "title": "Progress begins with a connection.",
+    "intro": "Synapse is an independent design and technology collective. We work where design, software engineering, digital innovation and business strategy meet, because that is where the most useful work happens."
+  },
+  "introduction": {
+    "statement": "We are a technology company that happens to care deeply about design.",
+    "paragraphs": [
+      "Synapse brings strategists, designers and engineers together as one team, close to the problem, from the first conversation to launch and beyond.",
+      "Our work spans websites, digital platforms, software and intelligent automation. The common thread is the connection between them: the idea that a business is best served when strategy, design and technology are decided together rather than handed from one team to the next."
+    ]
+  },
+  "vision": "Technology that feels inevitable: designed with care, engineered to endure and genuinely useful to the people who rely on it.",
+  "mission": "To connect strategy, design and engineering so that ambitious businesses can build digital products and experiences that move them forward.",
+  "philosophy": {
+    "title": "Design and engineering are one discipline here.",
+    "design": "Design is how something works, not only how it looks. We design systems, journeys and interfaces with the same rigour we apply to code.",
+    "engineering": "Engineering is how something lasts. We build on maintainable foundations, measure what matters and treat performance and accessibility as features.",
+    "principles": [
+      { "title": "Clarity over decoration", "body": "Every element has to earn its place." },
+      { "title": "Systems over one-offs", "body": "Reusable foundations make the next decision easier." },
+      { "title": "Performance is a feature", "body": "Fast, light and dependable on every device." },
+      { "title": "Accessible by default", "body": "Built for everyone from the first line of code." }
+    ]
+  },
+  "values": [
+    { "title": "Precision", "body": "We attend to the details others leave for later, because quality compounds." },
+    { "title": "Candour", "body": "We say what we think, early, and explain why." },
+    { "title": "Curiosity", "body": "We learn the business before we design for it." },
+    { "title": "Responsibility", "body": "We build technology that respects the people who use it and the data they share." },
+    { "title": "Longevity", "body": "We make decisions that will still look sensible in five years." }
+  ],
+  "innovation": {
+    "title": "Innovation is a discipline, not an event.",
+    "intro": "New ideas are cheap; dependable ones are not. We move from insight to working product in deliberate steps, testing assumptions as early as possible.",
+    "steps": [
+      { "title": "Discover", "body": "Understand the business, its audiences and the real problem." },
+      { "title": "Define", "body": "Agree what success looks like and what to build first." },
+      { "title": "Design", "body": "Shape the experience, the system and the interface." },
+      { "title": "Engineer", "body": "Build it properly: tested, accessible and fast." },
+      { "title": "Evolve", "body": "Launch, learn and improve with evidence." }
+    ]
+  },
+  "engagement": {
+    "title": "How we work with businesses.",
+    "intro": "Every engagement starts with a conversation about the problem, not a sales pitch about the solution.",
+    "models": [
+      { "title": "Projects", "body": "A defined scope with clear outcomes: a website, a platform or a product release." },
+      { "title": "Partnerships", "body": "Ongoing design and engineering capacity for businesses that build continuously." },
+      { "title": "Advisory", "body": "Strategic guidance on digital products, platforms and transformation." }
+    ]
+  },
+  "ecosystem": {
+    "title": "Part of a growing ecosystem.",
+    "body": "Beyond client work, Synapse is connected to an evolving ecosystem of platforms and technology initiatives. Each one extends what we learn and what we can offer."
+  },
+  "seo": {
+    "title": "About",
+    "description": "Synapse is an independent design and technology collective connecting strategy, design and engineering. Our vision, mission, philosophy and values."
+  },
+  "review": {
+    "status": "draft",
+    "pending": ["introduction", "vision", "mission", "values", "engagement"],
+    "notes": "Positioning statements are proposed copy for sign-off. Engagement models describe how Synapse could work with clients; confirm they match the actual commercial offer. No team, location, award or statistic claims are made."
+  }
+}

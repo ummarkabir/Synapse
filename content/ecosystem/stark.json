@@ -1,0 +1,33 @@
+{
+  "slug": "stark",
+  "name": "Stark",
+  "order": 1,
+  "published": true,
+  "category": null,
+  "summary": "A technology initiative within the broader Synapse ecosystem.",
+  "overview": "Stark is part of the technology ecosystem connected to Synapse: one of the platforms and initiatives through which Synapse's design and engineering thinking extends beyond client work.",
+  "purpose": "Stark's role within the ecosystem, its audience and the problem it addresses will be set out here once confirmed.",
+  "features": [],
+  "relationship": {
+    "type": "unconfirmed",
+    "statement": "Part of the broader Synapse technology ecosystem."
+  },
+  "url": null,
+  "logo": null,
+  "identity": {
+    "background": "#E6E6E0",
+    "foreground": "#0B0B0B",
+    "accent": "#0B0B0B",
+    "pattern": "grid"
+  },
+  "relatedProject": null,
+  "seo": {
+    "title": "Stark — Synapse Ecosystem",
+    "description": "Stark is part of the broader Synapse technology ecosystem."
+  },
+  "review": {
+    "status": "draft",
+    "pending": ["category", "overview", "purpose", "features", "relationship", "url", "logo", "identity"],
+    "notes": "Only verified fact: Stark is part of Synapse's broader technology ecosystem. Add category, overview, purpose, core features, relationship type, website and brand assets. The visual identity is a Synapse-authored placeholder."
+  }
+}

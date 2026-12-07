@@ -1,0 +1,36 @@
+{
+  "name": "Synapse",
+  "descriptor": "Independent Design & Technology Collective",
+  "tagline": "Intelligence by design.",
+  "secondaryTagline": "Connecting ideas. Engineering possibilities.",
+  "summary": "We connect strategy, design and technology to create digital experiences that move businesses forward.",
+  "contact": {
+    "email": null,
+    "phone": null,
+    "location": null
+  },
+  "social": [],
+  "legal": {
+    "entityName": null,
+    "registrationNumber": null,
+    "registeredAddress": null,
+    "jurisdiction": null,
+    "privacyContact": null,
+    "lastUpdated": "2026-12-07"
+  },
+  "review": {
+    "status": "draft",
+    "pending": [
+      "contact.email",
+      "contact.phone",
+      "contact.location",
+      "social",
+      "legal.entityName",
+      "legal.registrationNumber",
+      "legal.registeredAddress",
+      "legal.jurisdiction",
+      "legal.privacyContact"
+    ],
+    "notes": "No corporate contact details, social profiles or legal entity information were supplied. Empty fields are hidden on the live site; add them here to publish them."
+  }
+}

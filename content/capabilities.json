@@ -1,0 +1,90 @@
+{
+  "intro": "Four disciplines, one connected practice. Each is strongest when it informs the others.",
+  "capabilities": [
+    {
+      "id": "web-digital-experiences",
+      "number": "01",
+      "title": "Web & Digital Experiences",
+      "summary": "Corporate websites, interactive digital platforms, e-commerce and sophisticated online experiences.",
+      "overview": "A website is often the first working proof of what a business stands for. We design and build digital experiences that are fast, legible and engineered to last, where every interaction earns its place.",
+      "glyph": "web",
+      "services": [
+        { "title": "Corporate websites", "description": "Editorial, high-performance websites that present complex organisations with clarity and confidence." },
+        { "title": "Interactive digital platforms", "description": "Portals, member areas and content-rich platforms shaped around how people actually look for information." },
+        { "title": "E-commerce", "description": "Considered commerce, from product presentation to checkout, built to convert without compromising the brand." },
+        { "title": "Content architecture", "description": "Structured content and CMS foundations that let teams publish and evolve without waiting on developers." }
+      ],
+      "useCases": [
+        "Repositioning a business through a new digital presence",
+        "Launching a product, platform or venture online",
+        "Replacing an ageing website with a maintainable, high-performance foundation"
+      ],
+      "relatedProjects": ["fairmont-shark", "uvalid"]
+    },
+    {
+      "id": "software-engineering",
+      "number": "02",
+      "title": "Software Engineering",
+      "summary": "Custom software, web applications, mobile applications and scalable technology systems.",
+      "overview": "When off-the-shelf tools stop fitting the way a business works, we engineer software that does: clean architecture, considered interfaces and systems designed to grow with demand.",
+      "glyph": "software",
+      "services": [
+        { "title": "Web applications", "description": "Browser-based applications with the responsiveness and reliability people expect from native software." },
+        { "title": "Mobile applications", "description": "iOS and Android experiences designed around real-world use and built on maintainable foundations." },
+        { "title": "Custom software", "description": "Internal tools and bespoke systems that remove friction from day-to-day operations." },
+        { "title": "Architecture & integration", "description": "APIs, data models and integrations that connect existing systems into a coherent whole." }
+      ],
+      "useCases": [
+        "Digitising a manual or spreadsheet-driven process",
+        "Building a customer-facing application or portal",
+        "Modernising legacy systems without disrupting the business"
+      ],
+      "relatedProjects": []
+    },
+    {
+      "id": "intelligence-automation",
+      "number": "03",
+      "title": "Intelligence & Automation",
+      "summary": "AI integration, business process automation and intelligent digital workflows.",
+      "overview": "Intelligence is most valuable when it disappears into the work. We identify where automation and AI create genuine leverage, then integrate them responsibly into the tools teams already use.",
+      "glyph": "intelligence",
+      "services": [
+        { "title": "AI integration", "description": "Language models and machine learning applied to specific, well-defined problems, with appropriate safeguards and human oversight." },
+        { "title": "Process automation", "description": "Workflows that remove repetitive tasks, reduce error and free people for higher-value work." },
+        { "title": "Intelligent workflows", "description": "Systems that route, summarise, classify and surface information when and where it is needed." },
+        { "title": "Data foundations", "description": "The structured data and integrations that make automation dependable rather than fragile." }
+      ],
+      "useCases": [
+        "Automating document handling, enquiries or approvals",
+        "Adding intelligent search or assistance to a product",
+        "Connecting disparate tools into a single automated flow"
+      ],
+      "relatedProjects": []
+    },
+    {
+      "id": "product-design-strategy",
+      "number": "04",
+      "title": "Product Design & Strategy",
+      "summary": "Product development, interface design, user experience and digital transformation strategy.",
+      "overview": "Good products start with clear thinking. We help businesses decide what to build, why it matters and how it should work, before a line of code is written.",
+      "glyph": "strategy",
+      "services": [
+        { "title": "Product strategy", "description": "Positioning, prioritisation and roadmaps that tie product decisions to business objectives." },
+        { "title": "Interface design", "description": "Precise, accessible interfaces and design systems that scale across products and teams." },
+        { "title": "User experience", "description": "Research-informed journeys that make complex tasks feel straightforward." },
+        { "title": "Digital transformation", "description": "Pragmatic plans for modernising how an organisation operates, serves customers and competes." }
+      ],
+      "useCases": [
+        "Shaping a new digital product from concept to launch",
+        "Establishing a design system for a growing product",
+        "Planning a phased transformation programme"
+      ],
+      "relatedProjects": []
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "pending": ["capabilities"],
+    "notes": "Capability descriptions, services and use cases are proposed copy. Align them with Synapse's actual service offering before publication. Related projects are only listed where the project category confirms the link."
+  }
+}

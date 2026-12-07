@@ -1,0 +1,459 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   SYNAPSE — DESIGN TOKENS
+   Brand palette is fixed. Derived tones exist only to meet WCAG 2.2 AA
+   contrast for secondary text on each surface.
+   ========================================================================== */
+
+@theme {
+  /* Brand palette */
+  --color-carbon: #101110;
+  --color-offwhite: #f0f0e9;
+  --color-neural: #b7fa74;
+  --color-graphite: #777c78;
+
+  /* Derived tones (contrast-checked) */
+  --color-carbon-2: #181918; /* raised surface on dark */
+  --color-carbon-3: #222422;
+  --color-paper-2: #e7e7df; /* raised surface on light */
+  --color-mute-dark: #9a9f9b; /* 7.0:1 on carbon */
+  --color-mute-light: #5e635f; /* 5.4:1 on off-white */
+  --color-signal: #ff8f7d; /* errors on dark surfaces, 8.5:1 on carbon */
+
+  /* Typography */
+  --font-sans: var(--font-host), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Fluid type scale */
+  --text-mega: clamp(4.5rem, 21.5vw, 24rem);
+  --text-mega--line-height: 0.8;
+  --text-display: clamp(3.25rem, 11.2vw, 12.5rem);
+  --text-display--line-height: 0.86;
+  --text-h1: clamp(2.75rem, 7.4vw, 8rem);
+  --text-h1--line-height: 0.9;
+  --text-h2: clamp(2.25rem, 5.2vw, 5.75rem);
+  --text-h2--line-height: 0.94;
+  --text-h3: clamp(1.75rem, 3.2vw, 3.25rem);
+  --text-h3--line-height: 1;
+  --text-h4: clamp(1.25rem, 1.75vw, 1.75rem);
+  --text-h4--line-height: 1.15;
+  --text-lead: clamp(1.125rem, 1.45vw, 1.5rem);
+  --text-lead--line-height: 1.35;
+  --text-body: clamp(1rem, 0.96rem + 0.18vw, 1.0625rem);
+  --text-body--line-height: 1.6;
+  --text-label: clamp(0.6875rem, 0.66rem + 0.1vw, 0.75rem);
+  --text-label--line-height: 1.4;
+
+  /* Tracking */
+  --tracking-display: -0.058em;
+  --tracking-heading: -0.045em;
+  --tracking-snug: -0.02em;
+  --tracking-label: 0.14em;
+
+  /* Easing */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-quart: cubic-bezier(0.76, 0, 0.24, 1);
+
+  /* Radii — deliberately restrained */
+  --radius-stage: 1.25rem;
+  --radius-panel: 0.875rem;
+
+  --breakpoint-xs: 26rem;
+}
+
+/* Surface-aware semantic colours: every section declares data-theme. */
+@theme inline {
+  --color-bg: var(--surface-bg);
+  --color-fg: var(--surface-fg);
+  --color-mute: var(--surface-mute);
+  --color-line: var(--surface-line);
+  --color-line-strong: var(--surface-line-strong);
+  --color-raised: var(--surface-raised);
+}
+
+:root,
+[data-theme="dark"] {
+  --surface-bg: var(--color-carbon);
+  --surface-fg: var(--color-offwhite);
+  --surface-mute: var(--color-mute-dark);
+  --surface-line: rgb(240 240 233 / 0.12);
+  --surface-line-strong: rgb(240 240 233 / 0.28);
+  --surface-raised: var(--color-carbon-2);
+  --surface-focus: var(--color-neural);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --surface-bg: var(--color-offwhite);
+  --surface-fg: var(--color-carbon);
+  --surface-mute: var(--color-mute-light);
+  --surface-line: rgb(16 17 16 / 0.12);
+  --surface-line-strong: rgb(16 17 16 / 0.3);
+  --surface-raised: var(--color-paper-2);
+  --surface-focus: var(--color-carbon);
+  color-scheme: light;
+}
+
+[data-theme] {
+  background-color: var(--surface-bg);
+  color: var(--surface-fg);
+}
+
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "ss01" on, "cv11" on;
+  }
+
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-stopped {
+    overflow: clip;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    letter-spacing: -0.005em;
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    background: var(--color-neural);
+    color: var(--color-carbon);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--surface-focus);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
+    display: block;
+  }
+}
+
+/* ==========================================================================
+   LAYOUT PRIMITIVES
+   ========================================================================== */
+
+@utility shell {
+  width: 100%;
+  padding-inline: clamp(1.25rem, 4.2vw, 3.75rem);
+}
+
+@utility grid-editorial {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: clamp(1rem, 2vw, 1.75rem);
+}
+
+@utility label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  font-weight: 450;
+}
+
+@utility display {
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+@utility heading {
+  font-weight: 500;
+  letter-spacing: var(--tracking-heading);
+  text-wrap: balance;
+}
+
+@utility measure {
+  max-width: 38rem;
+}
+
+@utility hairline {
+  border-color: var(--surface-line);
+}
+
+/* ==========================================================================
+   MOTION SAFETY
+   Elements marked for reveal are hidden only when JS is running and
+   motion is allowed, so content is never lost without JavaScript.
+   ========================================================================== */
+
+html.js:not(.reduced-motion) [data-reveal] {
+  visibility: hidden;
+}
+
+/* Without JavaScript, disclosure widgets cannot toggle: show every panel. */
+html:not(.js) [data-accordion-panel] {
+  grid-template-rows: 1fr;
+}
+html:not(.js) [data-accordion-body] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Visually hidden but available to assistive technology */
+@utility sr-only-focusable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  &:focus,
+  &:focus-visible {
+    position: fixed;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+/* SplitText masks: keep descenders visible inside line masks */
+.split-line-mask {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+/* Animated underline for editorial links */
+.link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 100% 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.6s var(--ease-expo);
+}
+.link-underline:hover,
+.link-underline:focus-visible {
+  background-size: 100% 1px;
+  background-position: 0% 100%;
+}
+
+/* Persistent underline variant (for inline text links) */
+.link-inline {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: var(--surface-line-strong);
+  transition: text-decoration-color 0.3s ease;
+}
+.link-inline:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Content review mode: unverified business information */
+.review-flag {
+  outline: 1px dashed rgb(255 170 60 / 0.8);
+  outline-offset: 4px;
+}
+
+/* Node dot: Neural Green on dark; carbon with a green halo on light surfaces */
+.node-dot {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--color-neural);
+  flex-shrink: 0;
+}
+[data-theme="light"] .node-dot {
+  background: var(--color-carbon);
+  box-shadow: 0 0 0 2.5px var(--color-neural);
+}
+
+/* Logo impulse */
+@keyframes synapse-impulse {
+  0%, 62%, 100% { transform: scale(1); opacity: 1; }
+  70% { transform: scale(1.6); opacity: 0.55; }
+  80% { transform: scale(1); opacity: 1; }
+}
+.synapse-impulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: synapse-impulse 4.2s var(--ease-expo) infinite;
+}
+
+/* Signature art: accent routes draw themselves once in view */
+.signature-accent path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+html.js:not(.reduced-motion) [data-art-play] .signature-accent path {
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 2.6s var(--ease-expo) 0.3s;
+}
+html.js:not(.reduced-motion) [data-art-play="on"] .signature-accent path {
+  stroke-dashoffset: 0;
+}
+
+/* ==========================================================================
+   HERO INTRO — CSS only, plays from first paint
+   ========================================================================== */
+.hero-line {
+  overflow: clip;
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+.hero-line > span {
+  display: inline-block;
+  animation: hero-rise 1.5s var(--ease-expo) both;
+  animation-delay: calc(0.12s + var(--i, 0) * 0.1s);
+}
+.hero-fade {
+  animation: hero-fade 1.4s var(--ease-expo) both;
+  animation-delay: var(--d, 0.6s);
+}
+@keyframes hero-rise {
+  from { transform: translate3d(0, 108%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes hero-fade {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.scroll-cue {
+  animation: scroll-cue 2.2s var(--ease-quart) infinite;
+}
+@keyframes scroll-cue {
+  0% { transform: translateY(-100%); }
+  60%, 100% { transform: translateY(300%); }
+}
+
+/* Pathway impulse travels once the pathway is connected */
+.pathway-impulse {
+  opacity: 0;
+}
+.pathway[data-connected="true"] .pathway-impulse {
+  opacity: 1;
+  animation: pathway-travel 2.8s var(--ease-quart) infinite;
+}
+@keyframes pathway-travel {
+  0% { transform: translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+
+/* Capability glyphs */
+.glyph-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: glyph-draw 1.6s var(--ease-expo) forwards;
+  animation-delay: calc(var(--i, 0) * 0.07s);
+}
+.glyph-fade {
+  animation: glyph-fade 1.2s var(--ease-expo) both;
+  animation-delay: calc(var(--i, 0) * 0.07s);
+}
+.glyph-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glyph-pop 0.9s var(--ease-expo) both;
+  animation-delay: calc(var(--i, 0) * 0.07s);
+}
+.glyph-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glyph-pulse 2.6s var(--ease-expo) infinite 1s;
+}
+@keyframes glyph-draw { to { stroke-dashoffset: 0; } }
+@keyframes glyph-fade { from { opacity: 0; } }
+@keyframes glyph-pop { from { transform: scale(0); } }
+@keyframes glyph-pulse {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+/* Word-by-word rise for page titles (CSS only) */
+.rise-word {
+  display: inline-block;
+  overflow: clip;
+  vertical-align: top;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+  white-space: pre;
+}
+.rise-word > span {
+  display: inline-block;
+  animation: hero-rise 1.4s var(--ease-expo) both;
+}
+
+.process-node {
+  transition: background-color 0.5s var(--ease-expo), border-color 0.5s var(--ease-expo), box-shadow 0.5s var(--ease-expo);
+}
+.process-node[data-active="true"] {
+  background-color: var(--color-neural);
+  border-color: var(--color-neural);
+  box-shadow: 0 0 0 5px rgb(183 250 116 / 0.16);
+}
+[data-theme="light"] .process-node[data-active="true"] {
+  background-color: var(--color-carbon);
+  border-color: var(--color-carbon);
+  box-shadow: 0 0 0 4px var(--color-neural);
+}
+[data-theme="light"] .process-fill {
+  background-color: var(--color-carbon);
+}
+
+/* Legal documents */
+.legal ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+.legal ul li::marker {
+  color: var(--surface-mute);
+}
+.legal a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}

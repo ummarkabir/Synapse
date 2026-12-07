@@ -1,0 +1,85 @@
+{
+  "slug": "uvalid",
+  "title": "UValid",
+  "client": "UValid",
+  "order": 2,
+  "published": true,
+  "featured": true,
+  "industry": null,
+  "category": "Digital Platform and Web Development",
+  "filters": ["digital-platforms", "websites"],
+  "capabilities": ["web-digital-experiences"],
+  "year": null,
+  "liveUrl": null,
+  "summary": "A digital platform and its web presence, developed by Synapse.",
+  "theme": {
+    "background": "#10141D",
+    "foreground": "#EDF1F8",
+    "accent": "#A9C2FF",
+    "pattern": "rings"
+  },
+  "media": {
+    "desktop": null,
+    "mobile": null,
+    "gallery": []
+  },
+  "caseStudy": {
+    "overview": {
+      "company": "UValid is a digital platform within the wider Synapse ecosystem.",
+      "project": "Synapse developed the UValid digital platform and its website, covering the product experience and the public web presence."
+    },
+    "objectives": [
+      "Give the platform a clear, credible public presence.",
+      "Deliver a dependable platform experience for its users.",
+      "Create foundations that can evolve as the platform grows."
+    ],
+    "challenges": [
+      "Communicating what the platform does in a few seconds.",
+      "Keeping complex functionality simple to use.",
+      "Building for growth without over-engineering the first release."
+    ],
+    "contribution": [
+      { "title": "Platform development", "body": "Engineering of the UValid digital platform." },
+      { "title": "Web development", "body": "Design and build of the public-facing website." }
+    ],
+    "approach": {
+      "intro": "Platform and website were developed as one product: the public site sets expectations the platform then has to meet.",
+      "steps": [
+        { "title": "Define", "body": "Agree the platform's core jobs and the audiences it serves." },
+        { "title": "Design", "body": "Shape interfaces that keep complex tasks clear and predictable." },
+        { "title": "Engineer", "body": "Build the platform and website on maintainable, scalable foundations." },
+        { "title": "Evolve", "body": "Release, learn and refine as the platform grows." }
+      ]
+    },
+    "features": [
+      { "title": "Platform and website as one", "body": "A consistent experience from first visit to everyday use." },
+      { "title": "Responsive interface", "body": "Designed for use across desktop and mobile devices." }
+    ],
+    "stack": [],
+    "outcomes": []
+  },
+  "seo": {
+    "title": "UValid — Case Study",
+    "description": "Digital platform and web development for UValid, developed by Synapse."
+  },
+  "review": {
+    "status": "draft",
+    "pending": [
+      "industry",
+      "liveUrl",
+      "summary",
+      "theme",
+      "media",
+      "year",
+      "caseStudy.overview.company",
+      "caseStudy.objectives",
+      "caseStudy.challenges",
+      "caseStudy.contribution",
+      "caseStudy.approach",
+      "caseStudy.features",
+      "caseStudy.stack",
+      "caseStudy.outcomes"
+    ],
+    "notes": "Verified: Synapse developed UValid; project category is Digital Platform and Web Development. The UValid website URL and brand assets were not supplied — add liveUrl and media, then run `npm run capture`. Everything else is draft copy for confirmation."
+  }
+}
