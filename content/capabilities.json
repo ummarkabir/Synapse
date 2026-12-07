@@ -19,7 +19,7 @@
         "Launching a product, platform or venture online",
         "Replacing an ageing website with a maintainable, high-performance foundation"
       ],
-      "relatedProjects": ["fairmont-shark", "uvalid"]
+      "relatedProjects": ["fairmont-shark", "uvalid", "stark"]
     },
     {
       "id": "software-engineering",
@@ -39,7 +39,7 @@
         "Building a customer-facing application or portal",
         "Modernising legacy systems without disrupting the business"
       ],
-      "relatedProjects": []
+      "relatedProjects": ["stark"]
     },
     {
       "id": "intelligence-automation",

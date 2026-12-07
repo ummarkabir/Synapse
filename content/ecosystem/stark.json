@@ -1,16 +1,16 @@
 {
   "slug": "stark",
-  "name": "Stark",
+  "name": "Stark Microfinance Bank",
   "order": 1,
   "published": true,
-  "category": null,
-  "summary": "A technology initiative within the broader Synapse ecosystem.",
-  "overview": "Stark is part of the technology ecosystem connected to Synapse: one of the platforms and initiatives through which Synapse's design and engineering thinking extends beyond client work.",
-  "purpose": "Stark's role within the ecosystem, its audience and the problem it addresses will be set out here once confirmed.",
+  "category": "Microfinance Bank",
+  "summary": "A microfinance bank with a digital banking platform, developed by Synapse as one of its own products.",
+  "overview": "Stark Microfinance Bank is one of Synapse's own products. Synapse designed and developed its digital banking platform, customer experience and website.",
+  "purpose": "Stark's audience, the services it offers and the problem it addresses will be set out here once confirmed.",
   "features": [],
   "relationship": {
-    "type": "unconfirmed",
-    "statement": "Part of the broader Synapse technology ecosystem."
+    "type": "internal-product",
+    "statement": "One of Synapse's own products."
   },
   "url": null,
   "logo": null,
@@ -20,14 +20,20 @@
     "accent": "#0B0B0B",
     "pattern": "grid"
   },
-  "relatedProject": null,
+  "relatedProject": "stark",
   "seo": {
-    "title": "Stark — Synapse Ecosystem",
-    "description": "Stark is part of the broader Synapse technology ecosystem."
+    "title": "Stark Microfinance Bank — Synapse Ecosystem",
+    "description": "Stark Microfinance Bank: a digital banking platform and website developed by Synapse as one of its own products."
   },
   "review": {
     "status": "draft",
-    "pending": ["category", "overview", "purpose", "features", "relationship", "url", "logo", "identity"],
-    "notes": "Only verified fact: Stark is part of Synapse's broader technology ecosystem. Add category, overview, purpose, core features, relationship type, website and brand assets. The visual identity is a Synapse-authored placeholder."
+    "pending": [
+      "purpose",
+      "features",
+      "url",
+      "logo",
+      "identity"
+    ],
+    "notes": "Verified: Stark Microfinance Bank is one of Synapse's own products; Synapse delivered its digital banking platform, digital experience and website. Add its purpose, core features, website and brand assets. The visual identity is a Synapse-authored placeholder."
   }
 }

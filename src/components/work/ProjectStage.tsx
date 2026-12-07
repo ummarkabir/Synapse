@@ -1,5 +1,6 @@
 import type { Project } from "@/lib/content/schema";
 import { cn } from "@/lib/cn";
+import { coverTitleSize } from "@/lib/visuals/cover";
 
 import { SignatureArt } from "@/components/visuals/SignatureArt";
 import { BrowserFrame, PhoneFrame } from "@/components/visuals/DeviceFrames";
@@ -23,7 +24,8 @@ function ProjectCover({ project, compact }: { project: Project; compact?: boolea
   const t = project.theme;
   return (
     <div
-      className="@container absolute inset-0 flex flex-col justify-between overflow-hidden"
+      // The phone bleeds off the bottom of the stage, so its title sits at the top of the screen.
+      className={cn("@container absolute inset-0 flex flex-col overflow-hidden", compact ? "justify-start" : "justify-between")}
       style={{
         backgroundColor: t.background,
         color: t.foreground,
@@ -36,14 +38,15 @@ function ProjectCover({ project, compact }: { project: Project; compact?: boolea
           {project.category}
         </span>
       </div>
-      <div className={compact ? "p-3" : "p-[5%]"}>
+      <div className={compact ? "px-3 pt-1" : "p-[5%]"}>
         <span
-          className={cn(
-            "display block leading-[0.9] [text-wrap:balance]",
-            // On narrow stages the phone frame overlaps the right of the cover: wrap before it.
-            // Compact (phone) covers scale with the frame so the title never clips.
-            compact ? "text-[min(1.6rem,20cqw)]" : "max-w-[60%] text-[clamp(1.75rem,5.6vw,5.5rem)] sm:max-w-none",
-          )}
+          // The phone frame overlaps the right of the desktop cover, so its title stays in the left 60%.
+          className={cn("display block leading-[0.9] [text-wrap:balance]", !compact && "max-w-[60%]")}
+          style={{
+            fontSize: compact
+              ? coverTitleSize(project.title, { fit: 0.84, cap: 20, max: "1.6rem" })
+              : coverTitleSize(project.title, { fit: 0.58, cap: 9, max: "5.5rem" }),
+          }}
         >
           {project.title}
         </span>

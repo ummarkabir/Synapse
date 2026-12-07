@@ -1,0 +1,86 @@
+{
+  "slug": "stark",
+  "title": "Stark Microfinance Bank",
+  "client": "Stark Microfinance Bank",
+  "order": 3,
+  "published": true,
+  "featured": true,
+  "industry": "Microfinance & Financial Services",
+  "category": "Digital Banking Platform and Web Development",
+  "filters": ["digital-platforms", "websites"],
+  "capabilities": ["web-digital-experiences", "software-engineering"],
+  "year": null,
+  "liveUrl": null,
+  "summary": "A digital banking platform and website for Stark Microfinance Bank, one of Synapse's own products.",
+  "theme": {
+    "background": "#11110F",
+    "foreground": "#E6E6E0",
+    "accent": "#D8BE7E",
+    "pattern": "grid"
+  },
+  "media": {
+    "desktop": null,
+    "mobile": null,
+    "gallery": []
+  },
+  "caseStudy": {
+    "overview": {
+      "company": "Stark Microfinance Bank is one of Synapse's own products: a microfinance bank with a digital platform at its core.",
+      "project": "Synapse designed and developed Stark's digital banking platform and website, covering the platform behind its services, the customer experience and the public web presence."
+    },
+    "objectives": [
+      "Make the bank's services simple to understand and easy to reach digitally.",
+      "Give a financial brand a clear, trustworthy presence from the first visit.",
+      "Build on secure, dependable foundations that can grow with the bank."
+    ],
+    "challenges": [
+      "Earning trust in a sector where security and clarity matter above all else.",
+      "Explaining financial products to people with very different levels of banking experience.",
+      "Meeting security and compliance needs without complicating the customer experience."
+    ],
+    "contribution": [
+      { "title": "Digital banking platform", "body": "Design and engineering of the platform behind Stark's banking services." },
+      { "title": "Digital experience", "body": "Customer journeys and interface design across the bank's digital touchpoints." },
+      { "title": "Web development", "body": "Design and build of the public-facing website." }
+    ],
+    "approach": {
+      "intro": "As one of Synapse's own products, Stark was shaped end to end: platform, customer experience and website were designed and engineered together.",
+      "steps": [
+        { "title": "Understand", "body": "Define the bank's services, its customers and what they need to do quickly and safely." },
+        { "title": "Design", "body": "Shape journeys and interfaces that make financial tasks clear and predictable." },
+        { "title": "Engineer", "body": "Build the platform and website on secure, maintainable foundations." },
+        { "title": "Evolve", "body": "Release, learn and extend the platform as the bank grows." }
+      ]
+    },
+    "features": [
+      { "title": "Platform and website as one", "body": "A consistent experience from the public site to everyday banking." },
+      { "title": "Security by design", "body": "Security considered from the first architectural decision, not added afterwards." },
+      { "title": "Responsive interface", "body": "Designed for use across desktop and mobile devices." }
+    ],
+    "stack": [],
+    "outcomes": []
+  },
+  "seo": {
+    "title": "Stark Microfinance Bank — Case Study",
+    "description": "Digital banking platform, digital experience and web development for Stark Microfinance Bank, one of Synapse's own products."
+  },
+  "review": {
+    "status": "draft",
+    "pending": [
+      "liveUrl",
+      "theme",
+      "media",
+      "year",
+      "capabilities",
+      "caseStudy.overview.company",
+      "caseStudy.objectives",
+      "caseStudy.challenges",
+      "caseStudy.contribution",
+      "caseStudy.approach",
+      "caseStudy.features",
+      "caseStudy.stack",
+      "caseStudy.outcomes"
+    ],
+    "notes": "Verified: Stark Microfinance Bank is one of Synapse's own products, and Synapse delivered its digital banking platform, digital experience and website. The website address is to be added — then run `npm run capture -- stark`. Theme colours are Synapse-authored placeholders. Everything else is draft copy for confirmation; outcomes and technology stack stay hidden until confirmed."
+  }
+}

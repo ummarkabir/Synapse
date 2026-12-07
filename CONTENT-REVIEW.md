@@ -20,7 +20,7 @@ When an item is confirmed, edit the JSON file and remove its path from `review.p
 | Name, descriptor, primary and secondary taglines | Site-wide |
 | Fairmont Shark: client, industry (Clean Technology & Electric Mobility), project (Digital Experience and Web Development), live site sharksolarsystems.com | Work, case study |
 | UValid: platform and website developed by Synapse; project (Digital Platform and Web Development) | Work, case study, ecosystem |
-| Stark is part of Synapse's broader technology ecosystem | Ecosystem |
+| Stark Microfinance Bank: one of Synapse's own products; Synapse delivered its digital banking platform, digital experience and website | Work, case study, ecosystem |
 | Homepage copy: hero, philosophy manifesto and section titles | Home |
 | Page titles: About, Contact and the Ecosystem subtitle | About, Contact, Solutions |
 
@@ -33,9 +33,10 @@ When an item is confirmed, edit the JSON file and remove its path from `review.p
 | Legal entity name, company number, registered address, jurisdiction, privacy contact | `company.json → legal` | Used in the footer, Privacy Policy and Terms. Governing law appears only once a jurisdiction is set. |
 | UValid website URL | `projects/uvalid.json → liveUrl`, `ecosystem/uvalid.json → url` | The live-site links stay hidden until set. |
 | UValid industry | `projects/uvalid.json → industry` | |
-| Stark: category, website, logo, features | `ecosystem/stark.json` | |
+| Stark Microfinance Bank website URL | `projects/stark.json → liveUrl`, `ecosystem/stark.json → url` | To be added; then run `npm run capture -- stark`. |
+| Stark Microfinance Bank: purpose, features, logo | `ecosystem/stark.json` | |
 | Project screenshots | `projects/*.json → media` | The live sites could not be reached from the build environment. Run `npm run capture` (see README). Until then, the device frames show typographic covers. |
-| Technology stack and outcomes for both projects | `projects/*.json → caseStudy.stack / outcomes` | Hidden until supplied. **Use only confirmed results.** |
+| Technology stack and outcomes for all projects | `projects/*.json → caseStudy.stack / outcomes` | Hidden until supplied. **Use only confirmed results.** |
 | Project years | `projects/*.json → year` | |
 | Client and ecosystem logos and brand colours | `projects/*.json → theme`, `ecosystem/*.json → identity, logo` | The current colours and generative patterns are Synapse-authored placeholders. |
 | Navigation reference screenshot | — | The brief mentions an attached navigation screenshot, but no attachment was received. The navigation was built from the written description (Tiny-style floating, centred, rounded). |
@@ -49,13 +50,19 @@ When an item is confirmed, edit the JSON file and remove its path from `review.p
 | Contact | `contact.json → steps, budgets` | The "what happens next" steps (response process), and the budget bands and currency (£). |
 | Fairmont Shark case study | `projects/fairmont-shark.json → summary, caseStudy.*` | The overview, objectives, challenges, contribution, approach and features are written from the public positioning of the business only. Verify each with the team that delivered the work. |
 | UValid case study | `projects/uvalid.json → summary, caseStudy.*` | Same as above. Much of the copy is generic until the platform's purpose is supplied. |
-| Stark profile | `ecosystem/stark.json → overview, purpose, relationship` | It says only that Stark is part of the ecosystem. Its purpose text is a stated placeholder. |
+| Stark Microfinance Bank case study | `projects/stark.json → caseStudy.*` | The overview and contribution reflect the confirmed scope (platform, experience, website). The objectives, challenges, approach and features (including "Security by design") are proposed: confirm they reflect the work. Also confirm the related capabilities (Web & Digital Experiences, Software Engineering). |
+| Stark Microfinance Bank profile | `ecosystem/stark.json → purpose, features` | Its purpose text is a stated placeholder. |
 | UValid profile | `ecosystem/uvalid.json → purpose, relationship.type` | See section 3. |
 
 ## 3 · Relationships: please confirm, do not assume
 
-Both ecosystem entries use the relationship type **`unconfirmed`**, which is shown as "Ecosystem
-member". It implies no ownership or affiliation. Choose one of these once agreed:
+**Stark Microfinance Bank** is set to `internal-product`, as confirmed. It is shown as
+"Internally developed product", described in the legend as "conceived, built and operated by
+Synapse". If Synapse built the bank's platform but the bank is run by a separate licensed
+entity, `affiliated-business` may describe it more accurately.
+
+**UValid** uses the relationship type **`unconfirmed`**, which is shown as "Ecosystem member".
+It implies no ownership or affiliation. Choose one of these once agreed:
 
 - `internal-product`: Internally developed product
 - `affiliated-business`: Affiliated business

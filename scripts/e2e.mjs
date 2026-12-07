@@ -305,7 +305,7 @@ async function statusChecks(base, routes) {
   await expect("/manifest.webmanifest", 200, "manifest");
   await expect("/icon.svg", 200, "svg");
   await expect("/apple-icon", 200, "image/png");
-  for (const r of ["/", "/about", "/solutions", "/work", "/contact", "/work/fairmont-shark", "/work/uvalid", "/ecosystem/stark", "/ecosystem/uvalid"]) {
+  for (const r of ["/", "/about", "/solutions", "/work", "/contact", "/work/fairmont-shark", "/work/uvalid", "/work/stark", "/ecosystem/stark", "/ecosystem/uvalid"]) {
     await expect(`${r === "/" ? "" : r}/opengraph-image`, 200, "image/png");
   }
   const sitemap = await (await expect("/sitemap.xml", 200, "xml")).text();

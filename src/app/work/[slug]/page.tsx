@@ -11,6 +11,7 @@ import { ExternalLink } from "@/components/ui/Button";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { BrowserFrame, PhoneFrame } from "@/components/visuals/DeviceFrames";
 import { SignatureArt } from "@/components/visuals/SignatureArt";
+import { coverTitleSize } from "@/lib/visuals/cover";
 import { displayDomain, ProjectStage } from "@/components/work/ProjectStage";
 import { InView } from "@/components/motion/InView";
 import { getCapabilitiesForProject, getNextProject, getProject, getProjects } from "@/lib/content";
@@ -431,7 +432,7 @@ function PreviewCover({
 }) {
   return (
     <div
-      className="absolute inset-0 flex flex-col justify-between"
+      className="@container absolute inset-0 flex flex-col justify-between"
       style={{
         backgroundColor: bg,
         color: fg,
@@ -444,7 +445,14 @@ function PreviewCover({
       <span className={compact ? "label p-3 text-[0.5rem]" : "label p-[4%] text-[0.625rem]"} style={{ color: accent }}>
         {label}
       </span>
-      <span className={compact ? "display p-3 text-[1.35rem] leading-[0.9]" : "display p-[4%] text-[clamp(1.5rem,4.5vw,4.5rem)] leading-[0.9]"}>
+      <span
+        className={compact ? "display p-3 leading-[0.9] [text-wrap:balance]" : "display p-[4%] leading-[0.9] [text-wrap:balance]"}
+        style={{
+          fontSize: compact
+            ? coverTitleSize(title, { fit: 0.84, cap: 18, max: "1.35rem" })
+            : coverTitleSize(title, { fit: 0.9, cap: 8, max: "4.5rem" }),
+        }}
+      >
         {title}
       </span>
     </div>
