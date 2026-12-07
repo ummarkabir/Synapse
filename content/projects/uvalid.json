@@ -10,7 +10,7 @@
   "filters": ["digital-platforms", "websites"],
   "capabilities": ["web-digital-experiences"],
   "year": null,
-  "liveUrl": null,
+  "liveUrl": "https://uvalid.ng/",
   "summary": "A digital platform and its web presence, developed by Synapse.",
   "theme": {
     "background": "#10141D",
@@ -66,7 +66,6 @@
     "status": "draft",
     "pending": [
       "industry",
-      "liveUrl",
       "summary",
       "theme",
       "media",
@@ -80,6 +79,6 @@
       "caseStudy.stack",
       "caseStudy.outcomes"
     ],
-    "notes": "Verified: Synapse developed UValid; project category is Digital Platform and Web Development. The UValid website URL and brand assets were not supplied — add liveUrl and media, then run `npm run capture`. Everything else is draft copy for confirmation."
+    "notes": "Verified: Synapse developed UValid; project category is Digital Platform and Web Development. Live site: uvalid.ng. Brand assets were not supplied — run `npm run capture -- uvalid` to add real screenshots. Everything else is draft copy for confirmation."
   }
 }

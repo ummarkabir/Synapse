@@ -12,7 +12,7 @@
     "type": "unconfirmed",
     "statement": "Platform developed by Synapse."
   },
-  "url": null,
+  "url": "https://uvalid.ng/",
   "logo": null,
   "identity": {
     "background": "#10141D",
@@ -27,7 +27,7 @@
   },
   "review": {
     "status": "draft",
-    "pending": ["category", "overview", "purpose", "features", "relationship.type", "url", "logo", "identity"],
-    "notes": "Verified: Synapse developed UValid's platform and website. Confirm whether UValid is an internally developed product, an affiliated business or a client platform, and add its purpose, core features, website and brand assets."
+    "pending": ["category", "overview", "purpose", "features", "relationship.type", "logo", "identity"],
+    "notes": "Verified: Synapse developed UValid's platform and website. Confirm whether UValid is an internally developed product, an affiliated business or a client platform, and add its purpose, core features and brand assets. Website: uvalid.ng."
   }
 }
