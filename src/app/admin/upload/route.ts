@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { isSameOrigin } from "@/lib/contact/rate-limit";
 import { getAdminSession } from "@/lib/admin/session";
 import { StoreError } from "@/lib/admin/store";
-import { MAX_UPLOAD_BYTES, saveUpload, UPLOAD_FOLDERS, type UploadFolder } from "@/lib/admin/uploads";
+import { maxUploadBytes, saveUpload, UPLOAD_FOLDERS, type UploadFolder } from "@/lib/admin/uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,14 +14,16 @@ function json(status: number, body: Record<string, unknown>) {
 
 /**
  * Image upload for the admin editors. Signed-in admins only, same-origin only; the file
- * type is checked from its bytes and the image is stored under public/uploads/.
+ * type is checked from its bytes. The image is stored under public/uploads/, or, when
+ * saving to GitHub, uploaded to the repository to join the commit when the form is saved.
  */
 export async function POST(request: Request) {
   if (!isSameOrigin(request.headers) || !request.headers.get("origin")) return json(403, { error: "Not allowed." });
   if (!(await getAdminSession())) return json(401, { error: "Your session has ended. Sign in again." });
 
+  const limit = maxUploadBytes();
   const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_UPLOAD_BYTES + 64 * 1024) return json(413, { error: "Images must be 10 MB or smaller." });
+  if (length > limit + 64 * 1024) return json(413, { error: `Images must be ${limit / 1024 / 1024} MB or smaller.` });
 
   let form: FormData;
   try {

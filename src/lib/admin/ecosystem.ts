@@ -4,7 +4,7 @@ import { ecosystemSchema, projectSchema, type EcosystemEntry } from "@/lib/conte
 
 import { ecosystemReviewFields, normaliseUrl, slugify, type FieldErrors } from "./fields";
 import { cleanImage } from "./media";
-import { contentExists, deleteContent, readCollection, readContent, withContentLock, writeContent } from "./store";
+import { contentReader, transact, type ContentReader, type PendingUpload, type Saved } from "./store";
 import { AdminInputError, at, blankToNull, cleanPairs, cleanStrings, truncate, zodFieldErrors } from "./validation";
 
 /** Ecosystem profiles: products, ventures and partners shown under /ecosystem. */
@@ -13,13 +13,15 @@ const file = (slug: string) => `ecosystem/${slug}.json`;
 const isSlug = (slug: string) => /^[a-z0-9-]+$/.test(slug);
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-export function listAllEcosystem(): EcosystemEntry[] {
-  return readCollection("ecosystem", ecosystemSchema).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+export async function listAllEcosystem(content?: ContentReader): Promise<EcosystemEntry[]> {
+  const r = content ?? (await contentReader());
+  return (await r.readCollection("ecosystem", ecosystemSchema)).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
-export function getEcosystemForEdit(slug: string): EcosystemEntry | undefined {
-  if (!isSlug(slug) || !contentExists(file(slug))) return undefined;
-  return readContent(file(slug), ecosystemSchema);
+export async function getEcosystemForEdit(slug: string, content?: ContentReader): Promise<EcosystemEntry | undefined> {
+  const r = content ?? (await contentReader());
+  if (!isSlug(slug) || !r.exists(file(slug))) return undefined;
+  return r.read(file(slug), ecosystemSchema);
 }
 
 /** A new profile never implies a relationship: it starts as "unconfirmed" and hidden. */
@@ -44,11 +46,11 @@ export function newEcosystemTemplate(): EcosystemEntry {
   };
 }
 
-export function saveEcosystem(raw: unknown, originalSlug: string | null): Promise<EcosystemEntry> {
-  return withContentLock(() => {
+export function saveEcosystem(raw: unknown, originalSlug: string | null, uploads: PendingUpload[] = []): Promise<Saved<EcosystemEntry>> {
+  return transact(async (tx) => {
     const input: unknown = raw;
     const errors: FieldErrors = {};
-    const all = listAllEcosystem();
+    const all = await listAllEcosystem(tx);
     const existing = originalSlug ? all.find((e) => e.slug === originalSlug) : undefined;
     if (originalSlug && !existing) throw new AdminInputError({ form: "This profile no longer exists. It may have been deleted." });
 
@@ -61,7 +63,7 @@ export function saveEcosystem(raw: unknown, originalSlug: string | null): Promis
     const summary = str(at(input, "summary"));
     if (!summary) errors.summary = "Write a one-sentence summary.";
 
-    const projectSlugs = new Set(readCollection("projects", projectSchema).map((p) => p.slug));
+    const projectSlugs = new Set((await tx.readCollection("projects", projectSchema)).map((p) => p.slug));
     const relatedProject = blankToNull(at(input, "relatedProject"));
     if (relatedProject && !projectSlugs.has(relatedProject)) errors.relatedProject = "Choose a company from the list.";
 
@@ -84,7 +86,7 @@ export function saveEcosystem(raw: unknown, originalSlug: string | null): Promis
       features: cleanPairs(at(input, "features"), "features", errors),
       relationship: { type: relationshipType, statement },
       url: normaliseUrl(at(input, "url")),
-      logo: cleanImage(at(input, "logo"), "logo", errors),
+      logo: cleanImage(at(input, "logo"), "logo", errors, tx),
       identity: {
         background: str(at(input, "identity.background")).toUpperCase(),
         foreground: str(at(input, "identity.foreground")).toUpperCase(),
@@ -107,40 +109,54 @@ export function saveEcosystem(raw: unknown, originalSlug: string | null): Promis
     if (!parsed.success && !Object.keys(allErrors).length) Object.assign(allErrors, zodFieldErrors(parsed.error.issues));
     if (Object.keys(allErrors).length || !parsed.success) throw new AdminInputError(allErrors);
 
-    const saved = writeContent(file(slug), ecosystemSchema, parsed.data);
-    if (originalSlug && originalSlug !== slug) deleteContent(file(originalSlug));
+    const saved = tx.write(file(slug), ecosystemSchema, parsed.data);
+    if (originalSlug && originalSlug !== slug) tx.remove(file(originalSlug));
     return saved;
-  });
+  }, { message: (e) => `${originalSlug ? "Update" : "Add"} ecosystem profile: ${e.name}`, uploads });
 }
 
-export function deleteEcosystem(slug: string): Promise<void> {
-  return withContentLock(() => {
-    if (isSlug(slug)) deleteContent(file(slug));
-  });
+export function deleteEcosystem(slug: string): Promise<Saved<string | null>> {
+  return transact(
+    async (tx) => {
+      const entry = await getEcosystemForEdit(slug, tx);
+      if (!entry) return null;
+      tx.remove(file(slug));
+      return entry.name;
+    },
+    { message: (name) => `Delete ecosystem profile: ${name}` },
+  );
 }
 
-export function moveEcosystem(slug: string, direction: "up" | "down"): Promise<void> {
-  return withContentLock(() => {
-    const list = listAllEcosystem();
-    const i = list.findIndex((e) => e.slug === slug);
-    const j = direction === "up" ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j]!, list[i]!];
-    list.forEach((e, index) => {
-      if (e.order !== index + 1) writeContent(file(e.slug), ecosystemSchema, { ...e, order: index + 1 });
-    });
-  });
+export function moveEcosystem(slug: string, direction: "up" | "down"): Promise<Saved<string | null>> {
+  return transact(
+    async (tx) => {
+      const list = await listAllEcosystem(tx);
+      const i = list.findIndex((e) => e.slug === slug);
+      const j = direction === "up" ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= list.length) return null;
+      [list[i], list[j]] = [list[j]!, list[i]!];
+      list.forEach((e, index) => {
+        if (e.order !== index + 1) tx.write(file(e.slug), ecosystemSchema, { ...e, order: index + 1 });
+      });
+      return list[j]!.name;
+    },
+    { message: (name) => `Reorder ecosystem profiles: move ${name} ${direction}` },
+  );
 }
 
-export function setEcosystemPublished(slug: string, value: boolean): Promise<void> {
-  return withContentLock(() => {
-    const entry = getEcosystemForEdit(slug);
-    if (!entry || entry.published === value) return;
-    writeContent(file(slug), ecosystemSchema, { ...entry, published: value });
-  });
+export function setEcosystemPublished(slug: string, value: boolean): Promise<Saved<string | null>> {
+  return transact(
+    async (tx) => {
+      const entry = await getEcosystemForEdit(slug, tx);
+      if (!entry) return null;
+      if (entry.published !== value) tx.write(file(slug), ecosystemSchema, { ...entry, published: value });
+      return entry.name;
+    },
+    { message: (name) => `${value ? "Show" : "Hide"} ecosystem profile ${name} on the website` },
+  );
 }
 
 /** Linked ecosystem profiles for a company, shown as a shortcut in its editor. */
-export function ecosystemForProject(projectSlug: string) {
-  return listAllEcosystem().filter((e) => e.relatedProject === projectSlug);
+export async function ecosystemForProject(projectSlug: string) {
+  return (await listAllEcosystem()).filter((e) => e.relatedProject === projectSlug);
 }

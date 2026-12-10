@@ -3,21 +3,22 @@ import "server-only";
 import { companySchema, type Company } from "@/lib/content/schema";
 
 import { companyReviewFields, normaliseUrl, type FieldErrors } from "./fields";
-import { readContent, withContentLock, writeContent } from "./store";
+import { contentReader, transact, type ContentReader, type Saved } from "./store";
 import { AdminInputError, asArray, at, blankToNull, cleanStrings, zodFieldErrors } from "./validation";
 
 /** Synapse's own details: contact information, social profiles and legal entity. */
 
-export function getCompanyForEdit(): Company {
-  return readContent("company.json", companySchema);
+export async function getCompanyForEdit(content?: ContentReader): Promise<Company> {
+  const r = content ?? (await contentReader());
+  return r.read("company.json", companySchema);
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-export function saveCompany(raw: unknown): Promise<Company> {
-  return withContentLock(() => {
+export function saveCompany(raw: unknown): Promise<Saved<Company>> {
+  return transact(async (tx) => {
     const input: unknown = raw;
-    const current = getCompanyForEdit();
+    const current = await getCompanyForEdit(tx);
     const errors: FieldErrors = {};
 
     const social = asArray(at(input, "social"))
@@ -69,6 +70,6 @@ export function saveCompany(raw: unknown): Promise<Company> {
     const parsed = companySchema.safeParse(company);
     const allErrors = { ...(parsed.success ? {} : zodFieldErrors(parsed.error.issues)), ...errors };
     if (Object.keys(allErrors).length || !parsed.success) throw new AdminInputError(allErrors);
-    return writeContent("company.json", companySchema, parsed.data);
-  });
+    return tx.write("company.json", companySchema, parsed.data);
+  }, { message: () => "Update Synapse details" });
 }

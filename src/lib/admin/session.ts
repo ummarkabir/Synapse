@@ -102,6 +102,31 @@ export async function getAdminSession(): Promise<AdminSession | null> {
 }
 
 /**
+ * Signs a small value so it can make a round trip through the browser unchanged (used
+ * for uploads waiting to be saved). `purpose` keeps tokens for one use from being
+ * accepted for another.
+ */
+export function signPayload(purpose: string, data: Record<string, unknown>): string {
+  const encoded = Buffer.from(JSON.stringify({ ...data, iat: Date.now() })).toString("base64url");
+  return `${encoded}.${sign(`${purpose}:${encoded}`)}`;
+}
+
+/** Returns the signed value, or null if it was altered or is older than `maxAgeMs`. */
+export function readSignedPayload(purpose: string, token: unknown, maxAgeMs: number): Record<string, unknown> | null {
+  if (typeof token !== "string" || token.length > 2048) return null;
+  const dot = token.lastIndexOf(".");
+  if (dot < 1) return null;
+  const encoded = token.slice(0, dot);
+  if (!safeEqual(token.slice(dot + 1), sign(`${purpose}:${encoded}`))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as Record<string, unknown>;
+    return typeof data.iat === "number" && Date.now() - data.iat < maxAgeMs ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Gate for every admin page and Server Action. Rendering a form only on an authenticated
  * page is not a security boundary, so each entry point calls this itself.
  */

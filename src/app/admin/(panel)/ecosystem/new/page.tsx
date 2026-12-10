@@ -7,6 +7,7 @@ import { ui } from "@/components/admin/styles";
 import { newEcosystemTemplate } from "@/lib/admin/ecosystem";
 import { projectOptions } from "@/lib/admin/options";
 import { requireAdmin } from "@/lib/admin/session";
+import { maxUploadBytes } from "@/lib/admin/uploads";
 
 export const metadata: Metadata = { title: "Add an ecosystem profile" };
 
@@ -23,7 +24,7 @@ export default async function NewEcosystemPage() {
         title="Add an ecosystem profile"
         description="New profiles start hidden, with the relationship marked “To confirm”."
       />
-      <EcosystemEditor entry={newEcosystemTemplate()} originalSlug={null} projects={projectOptions()} />
+      <EcosystemEditor entry={newEcosystemTemplate()} originalSlug={null} projects={await projectOptions()} uploadLimit={maxUploadBytes()} />
     </>
   );
 }

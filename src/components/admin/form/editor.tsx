@@ -6,7 +6,7 @@ import { fieldId, type FieldErrors, type SaveState } from "@/lib/admin/fields";
 import { cn } from "@/lib/cn";
 
 import { ui } from "../styles";
-import { EditorContext, setIn } from "./context";
+import { EditorContext, setIn, type EditorUpload } from "./context";
 
 type EditorFormProps<T extends Record<string, unknown>> = {
   action: (state: SaveState, formData: FormData) => Promise<SaveState>;
@@ -19,6 +19,8 @@ type EditorFormProps<T extends Record<string, unknown>> = {
   saveLabel: string;
   /** Optional live view of the draft (preview, status…), rendered beside the form. */
   aside?: (draft: T) => ReactNode;
+  /** Largest image the server accepts, in bytes. */
+  uploadLimit?: number;
   children: ReactNode;
 };
 
@@ -54,8 +56,19 @@ function focusField(path: string) {
  * shows an error summary that links to each problem, and warns before leaving with
  * unsaved changes.
  */
-export function EditorForm<T extends Record<string, unknown>>({ action, initial, hidden, reviewFields, labels, saveLabel, aside, children }: EditorFormProps<T>) {
+export function EditorForm<T extends Record<string, unknown>>({
+  action,
+  initial,
+  hidden,
+  reviewFields,
+  labels,
+  saveLabel,
+  aside,
+  uploadLimit = 10 * 1024 * 1024,
+  children,
+}: EditorFormProps<T>) {
   const [draft, setDraft] = useState<T>(initial);
+  const [uploads, setUploads] = useState<Record<string, EditorUpload>>({});
   const [state, formAction, pending] = useActionState(action, idle);
   // Errors clear field by field as they are edited, until the next save attempt.
   const [edited, setEdited] = useState<{ for: SaveState; paths: string[] }>({ for: idle, paths: [] });
@@ -77,6 +90,26 @@ export function EditorForm<T extends Record<string, unknown>>({ action, initial,
   }, [state, edited]);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(initial), [draft, initial]);
+
+  // Local previews are released when the editor goes away.
+  const [previewUrls] = useState(() => new Set<string>());
+  useEffect(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)), [previewUrls]);
+  const addUpload = useCallback(
+    (src: string, upload: EditorUpload) => {
+      previewUrls.add(upload.preview);
+      setUploads((u) => ({ ...u, [src]: upload }));
+    },
+    [previewUrls],
+  );
+  const previewSrc = useCallback((src: string) => uploads[src]?.preview ?? src, [uploads]);
+  // Tokens for uploads the draft still uses; the server adds those images to the same commit.
+  const uploadTokens = useMemo(() => {
+    const text = JSON.stringify(draft);
+    return Object.entries(uploads)
+      .filter(([src, u]) => u.token && text.includes(JSON.stringify(src)))
+      .map(([, u]) => u.token);
+  }, [draft, uploads]);
+
 
   useEffect(() => {
     if (state.status === "error") summaryRef.current?.focus();
@@ -117,7 +150,7 @@ export function EditorForm<T extends Record<string, unknown>>({ action, initial,
     state.status === "error" ? Object.entries(state.errors).filter(([p]) => p !== "form").sort(([a], [b]) => rank(a) - rank(b)) : [];
 
   return (
-    <EditorContext.Provider value={{ draft, set, errors, reviewFields }}>
+    <EditorContext.Provider value={{ draft, set, errors, reviewFields, uploadLimit, addUpload, previewSrc }}>
       <form
         action={formAction}
         noValidate
@@ -127,6 +160,7 @@ export function EditorForm<T extends Record<string, unknown>>({ action, initial,
         className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start"
       >
         <input type="hidden" name="payload" value={JSON.stringify(draft)} />
+        <input type="hidden" name="uploads" value={JSON.stringify(uploadTokens)} />
         {Object.entries(hidden ?? {}).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}

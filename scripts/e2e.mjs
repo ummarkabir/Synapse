@@ -17,7 +17,9 @@
  *     and (on the server it starts) editing, adding, showing, reordering and deleting a
  *     company, uploading a screenshot, and editing an ecosystem profile and the contact
  *     details, checking each change reaches the public pages. content/ and public/uploads
- *     are copied first and put back afterwards, even if a check fails.
+ *     are copied first and put back afterwards, even if a check fails;
+ *   • tests saving to GitHub against a mock of the GitHub API (scripts/github-mock.mjs):
+ *     one commit per change, uploads, concurrent commits, refusals, and no local writes.
  *
  * Environment:
  *   E2E_BASE_URL          test an already-running server instead of starting one
@@ -30,11 +32,13 @@
  *                         did not start)
  */
 import { spawn } from "node:child_process";
-import { randomBytes, scryptSync } from "node:crypto";
+import { createHash, randomBytes, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+
+import { startGitHubMock } from "./github-mock.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -87,18 +91,22 @@ function hashPassword(password) {
 /* Server                                                                   */
 /* ------------------------------------------------------------------------ */
 
-async function startServer() {
-  if (process.env.E2E_BASE_URL) return { base: process.env.E2E_BASE_URL.replace(/\/$/, ""), stop: () => {} };
+/**
+ * Starts `next start` with a throwaway admin login. Saving to GitHub is switched off unless
+ * `github` is given, so a GitHub setup in .env.local can never receive test edits.
+ */
+async function startServer({ port = PORT, github = null } = {}) {
+  if (process.env.E2E_BASE_URL) return { base: process.env.E2E_BASE_URL.replace(/\/$/, ""), stop: async () => {} };
   if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
     console.error("No production build found. Run `npm run build` first, or set E2E_BASE_URL.");
     process.exit(1);
   }
-  const inUse = await fetch(`http://localhost:${PORT}/`).then(() => true, () => false);
+  const inUse = await fetch(`http://localhost:${port}/`).then(() => true, () => false);
   if (inUse) {
-    console.error(`Port ${PORT} is already in use. Stop that server, or set E2E_BASE_URL to test it instead.`);
+    console.error(`Port ${port} is already in use. Stop that server, or set E2E_BASE_URL to test it instead.`);
     process.exit(1);
   }
-  const child = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(PORT)], {
+  const child = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(port)], {
     cwd: ROOT,
     env: {
       CONTACT_RATE_LIMIT: "100",
@@ -108,21 +116,28 @@ async function startServer() {
       ADMIN_PASSWORD_HASH: hashPassword(ADMIN.password),
       ADMIN_SESSION_SECRET: randomBytes(32).toString("base64url"),
       ADMIN_LOGIN_RATE_LIMIT: "100",
+      // Set (even when empty) so values in .env.local are ignored.
+      ADMIN_GITHUB_REPO: github?.repo ?? "",
+      ADMIN_GITHUB_TOKEN: github?.token ?? "",
+      ADMIN_GITHUB_BRANCH: "", // unset: the admin area uses the repository's default branch
+      ADMIN_GITHUB_API_URL: github?.url ?? "",
     },
     stdio: ["ignore", "pipe", "pipe"],
     detached: true, // own process group, so stopping it also stops the next-server child
   });
-  const stop = () => {
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  const stop = async () => {
     try {
       process.kill(-child.pid, "SIGTERM");
     } catch {
       /* already exited */
     }
+    await Promise.race([exited, wait(5000)]);
   };
   let log = "";
   child.stdout.on("data", (d) => (log += d));
   child.stderr.on("data", (d) => (log += d));
-  const base = `http://localhost:${PORT}`;
+  const base = `http://localhost:${port}`;
   for (let i = 0; i < 60; i++) {
     try {
       const res = await fetch(base + "/robots.txt");
@@ -719,12 +734,20 @@ function listFiles(dir) {
   return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(d.parentPath, d.name));
 }
 
-/** Copies content/ and notes public/uploads; the returned function puts both back. */
+/**
+ * Copies content/ and the server's cache of regenerated pages, and notes public/uploads;
+ * the returned function puts all three back. Call it once the server has stopped: pages
+ * regenerated while testing are kept in .next/server/route-cache across restarts, and
+ * would otherwise still show the test edits (and images that no longer exist).
+ */
 function snapshotContent() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-e2e-"));
   const content = path.join(ROOT, "content");
   const uploads = path.join(ROOT, "public", "uploads");
+  const pageCache = path.join(ROOT, ".next", "server", "route-cache");
   fs.cpSync(content, path.join(tmp, "content"), { recursive: true });
+  const hadPageCache = fs.existsSync(pageCache);
+  if (hadPageCache) fs.cpSync(pageCache, path.join(tmp, "route-cache"), { recursive: true });
   const uploadsBefore = fs.existsSync(uploads) ? new Set(listFiles(uploads)) : null;
   let restored = false;
   return () => {
@@ -732,6 +755,8 @@ function snapshotContent() {
     restored = true;
     fs.rmSync(content, { recursive: true, force: true });
     fs.cpSync(path.join(tmp, "content"), content, { recursive: true });
+    fs.rmSync(pageCache, { recursive: true, force: true });
+    if (hadPageCache) fs.cpSync(path.join(tmp, "route-cache"), pageCache, { recursive: true });
     if (!uploadsBefore) fs.rmSync(uploads, { recursive: true, force: true });
     else for (const f of listFiles(uploads)) if (!uploadsBefore.has(f)) fs.rmSync(f);
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -946,7 +971,7 @@ async function adminEditing(browser, base) {
   await page.goto(base + `/admin/companies/${slug}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: `Delete ${name}…` }).click();
   await page.getByRole("button", { name: "Yes, delete permanently" }).click();
-  await page.waitForURL(/\/admin\/companies\?deleted=1/, { timeout: 15_000 });
+  await page.waitForURL(/\/admin\/companies\?saved=deleted/, { timeout: 15_000 });
   check(!fs.existsSync(path.join(ROOT, "content", "projects", `${slug}.json`)), "admin delete", "file still exists");
   check((await pageHtml(`/work/${slug}`)).status === 404, "admin delete", "deleted company still has a page");
   check(!(await (await fetch(base + "/sitemap.xml")).text()).includes(`/work/${slug}<`), "admin delete", "sitemap still lists the company");
@@ -977,15 +1002,181 @@ async function adminEditing(browser, base) {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+
+/** Fingerprint of everything the admin area could write on this machine. */
+function localFingerprint() {
+  const hash = createHash("sha1");
+  for (const dir of ["content", path.join("public", "uploads")]) {
+    const full = path.join(ROOT, dir);
+    if (!fs.existsSync(full)) continue;
+    for (const f of listFiles(full).sort()) hash.update(f).update(fs.readFileSync(f));
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * Saving to GitHub, against the mock API (scripts/github-mock.mjs): one commit per change,
+ * uploads joining the commit only when used, re-applying on top of a concurrent commit,
+ * clear messages when GitHub refuses, and nothing written to this machine's files.
+ */
+async function adminGitHub(browser, base, mock) {
+  const ctx = await browser.newContext({ ...VIEWPORTS.desktop, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  const flush = watchErrors(page, "admin (GitHub)");
+  const save = () => page.locator('aside[aria-label="Save and preview"] button[type=submit]').click();
+  const json = (file) => JSON.parse(mock.file(file)?.toString("utf8") ?? "null");
+  const committed = async (pattern) => {
+    const previous = page.url();
+    await page.waitForURL((u) => u.href !== previous && pattern.test(u.href) && /^[0-9a-f]{40}$/.test(u.searchParams.get("commit") ?? ""), {
+      timeout: 20_000,
+    });
+    return new URL(page.url()).searchParams.get("commit");
+  };
+  const before = localFingerprint();
+
+  // Two real images to upload.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-e2e-gh-"));
+  const imageA = path.join(tmp, "first-try.png");
+  const imageB = path.join(tmp, "kept.png");
+  const shots = await ctx.newPage();
+  await shots.goto(base + "/work", { waitUntil: "networkidle" });
+  await shots.screenshot({ path: imageA });
+  await shots.goto(base + "/about", { waitUntil: "networkidle" });
+  await shots.screenshot({ path: imageB });
+  await shots.close();
+
+  await adminSignIn(page, base);
+
+  // 1. The dashboard and sidebar say where changes go.
+  await page.goto(base + "/admin", { waitUntil: "networkidle" });
+  const dashboard = await page.locator("main").innerText();
+  check(dashboard.includes("Changes are saved to GitHub") && dashboard.includes(mock.repo), "github dashboard", "does not say changes go to GitHub");
+  check((await page.locator("header").first().innerText()).includes(`GitHub · ${mock.branch}`), "github dashboard", "sidebar does not show the default branch");
+  check(dashboard.includes(`on the ${mock.branch} branch`), "github dashboard", "dashboard does not name the default branch");
+  await runAxe(page, "/admin (GitHub)");
+
+  // 2. Edit Fairmont Shark and upload twice: one commit, holding only the image kept.
+  const head0 = mock.head();
+  const summary = "Saved to GitHub by the end-to-end tests.";
+  await page.goto(base + "/admin/companies/fairmont-shark", { waitUntil: "networkidle" });
+  await page.fill("#field-summary", summary);
+  const upload = async (file) => {
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/admin/upload")),
+      page.setInputFiles("#field-media-desktop input[type=file]", file),
+    ]);
+    return res.json().catch(() => ({}));
+  };
+  const first = await upload(imageA);
+  const kept = await upload(imageB);
+  check(typeof kept.token === "string" && /^\/uploads\/work\/kept-[0-9a-f]{8}\.png$/.test(kept.src ?? ""), "github upload", `unexpected response ${JSON.stringify(kept)}`);
+  check(mock.head() === head0, "github upload", "uploading made a commit before saving");
+  check((await page.locator("#field-media-desktop img").getAttribute("src"))?.startsWith("blob:"), "github upload", "preview is not the local copy");
+  check((await page.locator('aside[aria-label="Save and preview"] img[src^="blob:"]').count()) > 0, "github upload", "stage preview does not show the new image");
+  await page.fill("#field-media-desktop-alt", "Fairmont Shark website (test image)");
+  await save();
+  const sha = await committed(/\/admin\/companies\/fairmont-shark\?saved=1/);
+  check(mock.head() === sha, "github save", "the branch does not point at the new commit");
+  check(mock.log()[0].message.startsWith("Update company: Fairmont Shark"), "github save", `commit message: ${mock.log()[0].message}`);
+  check(mock.log()[1].sha === head0, "github save", "more than one commit for one save");
+  const fairmont = json("content/projects/fairmont-shark.json");
+  check(fairmont?.summary === summary && fairmont?.media.desktop?.src === kept.src, "github save", "the commit does not hold the change");
+  check(Boolean(mock.file(`public${kept.src}`)?.equals(fs.readFileSync(imageB))), "github save", "the uploaded image is not in the commit");
+  check(!mock.file(`public${first.src}`), "github save", "the replaced upload was committed");
+  const flash = page.locator("main [role=status]").first();
+  check(/Saved to GitHub/.test(await flash.innerText()), "github save", "no GitHub confirmation");
+  check(((await flash.locator("a").getAttribute("href")) ?? "").endsWith(`/commit/${sha}`), "github save", "no link to the commit");
+  check((await page.inputValue("#field-summary")) === summary, "github save", "the editor does not show what was saved");
+  const served = await fetch(base + kept.src);
+  check(served.status === 200 && served.headers.get("content-type") === "image/png", "github save", `saved image served with ${served.status}`);
+  await page.reload({ waitUntil: "networkidle" });
+  check((await page.locator("#field-media-desktop img").evaluate((img) => img.naturalWidth)) > 0, "github save", "saved image does not load in the editor");
+
+  // 3. Someone else commits at the same moment: the change is re-applied on top of theirs.
+  mock.raceNextRefUpdate({ "notes/e2e-race.txt": "a concurrent change\n" });
+  await page.goto(base + "/admin/companies", { waitUntil: "networkidle" });
+  const row = page.locator('ol[aria-label^="Companies"] > li', { hasText: "UValid" });
+  await row.getByRole("button", { name: /^Hide/ }).click();
+  await committed(/\/admin\/companies\?saved=1/);
+  check(json("content/projects/uvalid.json")?.published === false, "github conflict", "the change was lost when re-applied");
+  check(mock.file("notes/e2e-race.txt")?.toString() === "a concurrent change\n", "github conflict", "the other change was overwritten");
+  check(mock.log()[1].message === "Someone else’s change", "github conflict", "not re-applied on top of the other commit");
+  check(/Saved to GitHub/.test(await page.locator("main [role=status]").first().innerText()), "github conflict", "no confirmation on the list");
+  await row.getByRole("button", { name: /^Show/ }).click();
+  await committed(/\/admin\/companies\?saved=1/);
+  check(json("content/projects/uvalid.json")?.published === true, "github conflict", "could not show the company again");
+
+  // 4. Add a company, then delete it.
+  const name = "GitHub Test Company";
+  const slug = "github-test-company";
+  await page.goto(base + "/admin/companies/new", { waitUntil: "networkidle" });
+  await page.fill("#field-client", name);
+  await page.fill("#field-category", "Web Development");
+  await page.fill("#field-summary", "A company added by the end-to-end tests, saved to GitHub.");
+  await page.getByRole("checkbox", { name: "Websites", exact: true }).check();
+  await save();
+  await committed(new RegExp(`/admin/companies/${slug}\\?saved=new`));
+  check(json(`content/projects/${slug}.json`)?.published === false, "github add", "new company missing from the commit, or not hidden");
+  check(mock.log()[0].message.startsWith(`Add company: ${name}\n`), "github add", `commit message: ${mock.log()[0].message}`);
+  await page.getByRole("button", { name: `Delete ${name}…` }).click();
+  await page.getByRole("button", { name: "Yes, delete permanently" }).click();
+  await committed(/\/admin\/companies\?saved=deleted/);
+  check(!mock.file(`content/projects/${slug}.json`), "github delete", "file still in the repository");
+  check(mock.log()[0].message.startsWith(`Delete company: ${name}\n`), "github delete", `commit message: ${mock.log()[0].message}`);
+
+  // 5. When GitHub refuses, the reason is explained and nothing changes.
+  let head = mock.head();
+  mock.failNext({ method: "POST", path: /\/git\/trees$/, status: 403, message: "Resource not accessible by personal access token" });
+  await page.goto(base + "/admin/details", { waitUntil: "networkidle" });
+  await page.fill("#field-contact-email", "github@example.com");
+  await save();
+  const alert = page.locator('[role=alert][aria-labelledby="error-summary-title"]');
+  await alert.waitFor({ timeout: 15_000 });
+  check(/didn’t let the access token use synapse-test\/site/.test(await alert.innerText()), "github errors", "permission problem not explained");
+  check(mock.head() === head, "github errors", "a refused save changed the branch");
+
+  mock.failNext({ method: "PATCH", status: 401, message: "Bad credentials" });
+  await page.goto(base + "/admin/companies", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Move UValid down" }).click();
+  await page.waitForURL(/\/admin\/companies\?error=github-auth/, { timeout: 15_000 });
+  check(/didn’t accept the access token/.test(await page.locator("main [role=alert]").first().innerText()), "github errors", "token problem not explained");
+  check(mock.head() === head, "github errors", "a refused change moved the branch");
+
+  mock.failNext({ method: "GET", path: /\/git\/ref\/heads\//, status: 404, message: "Not Found" });
+  await page.goto(base + "/admin", { waitUntil: "networkidle" });
+  const problem = await page.locator("main").innerText();
+  check(/Changes can’t be saved/.test(problem) && problem.includes(`There is no ${mock.branch} branch in ${mock.repo}`), "github errors", "missing branch not explained on the dashboard");
+  await runAxe(page, "/admin (GitHub problem)");
+  flush();
+
+  // A page that can't load shows the error screen, and recovers.
+  const errorPage = await ctx.newPage(); // same context, so already signed in
+  mock.failNext({ method: "GET", path: /\/git\/ref\/heads\//, status: 502, message: "Bad Gateway" });
+  await errorPage.goto(base + "/admin/companies", { waitUntil: "networkidle" });
+  check(/This page couldn’t be loaded/.test(await errorPage.locator("main").innerText()), "github errors", "no error screen when GitHub fails");
+  await runAxe(errorPage, "/admin/companies (GitHub unreachable)");
+  await errorPage.getByRole("button", { name: "Try again" }).click();
+  await errorPage.getByRole("heading", { level: 1, name: "Companies" }).waitFor({ timeout: 15_000 });
+  passed++;
+
+  // 6. Nothing on this machine changed.
+  check(localFingerprint() === before, "github mode", "files on this machine were changed");
+
+  await ctx.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 /* ------------------------------------------------------------------------ */
 
 if (takeScreens) fs.rmSync(SHOTS, { recursive: true, force: true });
 const server = await startServer();
 let restoreContent = null;
 process.once("SIGINT", () => {
-  restoreContent?.();
-  server.stop();
-  process.exit(130);
+  server.stop().finally(() => {
+    restoreContent?.();
+    process.exit(130);
+  });
 });
 const browser = await chromium.launch();
 const started = Date.now();
@@ -1028,10 +1219,24 @@ try {
 } catch (err) {
   fail("runner", err.stack || String(err));
 } finally {
+  await server.stop();
   restoreContent?.();
-  await browser.close();
-  server.stop();
 }
+
+if (ADMIN?.canWrite) {
+  const mock = await startGitHubMock({ root: ROOT, branch: "site/live" }); // a default branch with a slash, like claude/…
+  const githubServer = await startServer({ port: PORT + 1, github: mock });
+  try {
+    await adminGitHub(browser, githubServer.base, mock);
+    console.log("  ✓ admin saving to GitHub (mock GitHub API)");
+  } catch (err) {
+    fail("GitHub runner", err.stack || String(err));
+  } finally {
+    await githubServer.stop();
+    await mock.stop();
+  }
+}
+await browser.close();
 
 if (warnings.length) {
   console.log(`\nWarnings (${warnings.length})`);

@@ -92,7 +92,18 @@ function NameFields({ isNew }: { isNew: boolean }) {
   );
 }
 
-export function EcosystemEditor({ entry, originalSlug, projects }: { entry: EcosystemEntry; originalSlug: string | null; projects: Option[] }) {
+export function EcosystemEditor({
+  entry,
+  originalSlug,
+  projects,
+  uploadLimit,
+}: {
+  entry: EcosystemEntry;
+  originalSlug: string | null;
+  projects: Option[];
+  /** Largest image the server accepts, in bytes. */
+  uploadLimit: number;
+}) {
   const isNew = !originalSlug;
   return (
     <EditorForm
@@ -102,6 +113,7 @@ export function EcosystemEditor({ entry, originalSlug, projects }: { entry: Ecos
       reviewFields={ecosystemReviewFields}
       labels={labels}
       saveLabel={isNew ? "Create profile" : "Save changes"}
+      uploadLimit={uploadLimit}
       aside={(d) => {
         const draft = d as unknown as EcosystemEntry;
         return (

@@ -18,12 +18,20 @@ export function setIn<T>(source: T, path: string, value: unknown): T {
   return container as T;
 }
 
+/** An image uploaded while editing: a local preview, and (when saving to GitHub) its signed token. */
+export type EditorUpload = { preview: string; token?: string };
+
 export type EditorContextValue = {
   draft: Record<string, unknown>;
   set: (path: string, value: unknown) => void;
   errors: FieldErrors;
   /** Review flags the editor supports ("To confirm"), keyed by field path. */
   reviewFields: Record<string, string>;
+  /** Largest image the server accepts, in bytes. */
+  uploadLimit: number;
+  addUpload: (src: string, upload: EditorUpload) => void;
+  /** Where to show an image from: the local copy of a file uploaded in this session, or its address. */
+  previewSrc: (src: string) => string;
 };
 
 export const EditorContext = createContext<EditorContextValue | null>(null);

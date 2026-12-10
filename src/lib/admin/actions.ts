@@ -11,7 +11,9 @@ import { deleteEcosystem, moveEcosystem, saveEcosystem, setEcosystemPublished } 
 import type { SaveState } from "./fields";
 import { deleteProject, moveProject, saveProject, setProjectFlag } from "./projects";
 import { checkCredentials, createAdminSession, destroyAdminSession, requireAdmin, safeAdminPath } from "./session";
-import { ContentValidationError, StoreError } from "./store";
+import { ContentValidationError, savesTo, StoreError, type Saved } from "./store";
+import type { StoreErrorCode } from "./store-errors";
+import { verifiedUploads } from "./uploads";
 import { AdminInputError, zodFieldErrors } from "./validation";
 
 /* -------------------------------------------------------------------------- */
@@ -44,9 +46,25 @@ export async function logoutAction() {
 /* Shared                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function refreshSite() {
-  // Every public page can show companies (home, work, solutions, navigation labels…).
-  revalidatePath("/", "layout");
+function refreshAfterSave() {
+  if (savesTo() === "files") {
+    // Every public page can show companies (home, work, solutions, navigation labels…).
+    revalidatePath("/", "layout");
+  } else {
+    // The live site changes when the host rebuilds from GitHub; only the admin views need refreshing.
+    revalidatePath("/admin", "layout");
+  }
+}
+
+/** Query string recording a save: `?saved=1`, plus the commit when saving to GitHub. */
+function savedQuery(saved: Saved<unknown>, value = "1") {
+  return `saved=${value}${saved.commit ? `&commit=${saved.commit.sha}` : ""}`;
+}
+
+function errorCode(error: unknown): StoreErrorCode {
+  if (error instanceof StoreError) return error.code;
+  console.error("[admin] Change failed:", error);
+  return "failed";
 }
 
 function failure(error: unknown): SaveState {
@@ -66,6 +84,21 @@ function failure(error: unknown): SaveState {
   return { status: "error", message: "Something went wrong while saving. Nothing was changed. Please try again.", errors: {} };
 }
 
+/**
+ * Runs a change from a list page (show, hide, reorder, delete) and returns to `back`,
+ * with ?error=<code> if it failed, or the commit to link to when saving to GitHub.
+ */
+async function listChange(back: string, change: () => Promise<Saved<unknown>>, savedValue = "1") {
+  let saved: Saved<unknown>;
+  try {
+    saved = await change();
+  } catch (error) {
+    redirect(`${back}?error=${errorCode(error)}`);
+  }
+  refreshAfterSave();
+  redirect(saved.commit || savedValue !== "1" ? `${back}?${savedQuery(saved, savedValue)}` : back);
+}
+
 function parsePayload(formData: FormData): unknown {
   try {
     return JSON.parse(String(formData.get("payload") ?? "{}"));
@@ -74,10 +107,21 @@ function parsePayload(formData: FormData): unknown {
   }
 }
 
+/** Images uploaded to GitHub while editing, waiting to join the commit (signed by this server). */
+function uploadsFrom(formData: FormData) {
+  try {
+    return verifiedUploads(JSON.parse(String(formData.get("uploads") ?? "[]")));
+  } catch {
+    return [];
+  }
+}
+
 const slugFrom = (formData: FormData, name = "slug") => {
   const v = String(formData.get(name) ?? "");
   return /^[a-z0-9-]+$/.test(v) ? v : "";
 };
+
+const nothing: Saved<null> = { value: null, commit: null };
 
 /* -------------------------------------------------------------------------- */
 /* Companies                                                                  */
@@ -86,38 +130,35 @@ const slugFrom = (formData: FormData, name = "slug") => {
 export async function saveProjectAction(_prev: SaveState, formData: FormData): Promise<SaveState> {
   await requireAdmin();
   const originalSlug = slugFrom(formData, "originalSlug") || null;
-  let slug: string;
+  let saved: Saved<{ slug: string }>;
   try {
-    slug = (await saveProject(parsePayload(formData), originalSlug)).slug;
+    saved = await saveProject(parsePayload(formData), originalSlug, uploadsFrom(formData));
   } catch (error) {
     return failure(error);
   }
-  refreshSite();
-  redirect(`/admin/companies/${slug}?saved=${originalSlug ? "1" : "new"}`);
+  refreshAfterSave();
+  redirect(`/admin/companies/${saved.value.slug}?${savedQuery(saved, originalSlug ? "1" : "new")}`);
 }
 
 export async function deleteProjectAction(formData: FormData) {
   await requireAdmin();
   const slug = slugFrom(formData);
-  if (slug) await deleteProject(slug);
-  refreshSite();
-  redirect("/admin/companies?deleted=1");
+  await listChange("/admin/companies", () => (slug ? deleteProject(slug) : Promise.resolve(nothing)), "deleted");
 }
 
 export async function moveProjectAction(formData: FormData) {
   await requireAdmin();
   const slug = slugFrom(formData);
   const direction = formData.get("direction") === "up" ? "up" : "down";
-  if (slug) await moveProject(slug, direction);
-  refreshSite();
+  await listChange("/admin/companies", () => (slug ? moveProject(slug, direction) : Promise.resolve(nothing)));
 }
 
 export async function setProjectFlagAction(formData: FormData) {
   await requireAdmin();
   const slug = slugFrom(formData);
   const flag = formData.get("flag") === "featured" ? "featured" : "published";
-  if (slug) await setProjectFlag(slug, flag, formData.get("value") === "true");
-  refreshSite();
+  const value = formData.get("value") === "true";
+  await listChange("/admin/companies", () => (slug ? setProjectFlag(slug, flag, value) : Promise.resolve(nothing)));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -127,36 +168,34 @@ export async function setProjectFlagAction(formData: FormData) {
 export async function saveEcosystemAction(_prev: SaveState, formData: FormData): Promise<SaveState> {
   await requireAdmin();
   const originalSlug = slugFrom(formData, "originalSlug") || null;
-  let slug: string;
+  let saved: Saved<{ slug: string }>;
   try {
-    slug = (await saveEcosystem(parsePayload(formData), originalSlug)).slug;
+    saved = await saveEcosystem(parsePayload(formData), originalSlug, uploadsFrom(formData));
   } catch (error) {
     return failure(error);
   }
-  refreshSite();
-  redirect(`/admin/ecosystem/${slug}?saved=${originalSlug ? "1" : "new"}`);
+  refreshAfterSave();
+  redirect(`/admin/ecosystem/${saved.value.slug}?${savedQuery(saved, originalSlug ? "1" : "new")}`);
 }
 
 export async function deleteEcosystemAction(formData: FormData) {
   await requireAdmin();
   const slug = slugFrom(formData);
-  if (slug) await deleteEcosystem(slug);
-  refreshSite();
-  redirect("/admin/ecosystem?deleted=1");
+  await listChange("/admin/ecosystem", () => (slug ? deleteEcosystem(slug) : Promise.resolve(nothing)), "deleted");
 }
 
 export async function moveEcosystemAction(formData: FormData) {
   await requireAdmin();
   const slug = slugFrom(formData);
-  if (slug) await moveEcosystem(slug, formData.get("direction") === "up" ? "up" : "down");
-  refreshSite();
+  const direction = formData.get("direction") === "up" ? "up" : "down";
+  await listChange("/admin/ecosystem", () => (slug ? moveEcosystem(slug, direction) : Promise.resolve(nothing)));
 }
 
 export async function setEcosystemPublishedAction(formData: FormData) {
   await requireAdmin();
   const slug = slugFrom(formData);
-  if (slug) await setEcosystemPublished(slug, formData.get("value") === "true");
-  refreshSite();
+  const value = formData.get("value") === "true";
+  await listChange("/admin/ecosystem", () => (slug ? setEcosystemPublished(slug, value) : Promise.resolve(nothing)));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -165,11 +204,12 @@ export async function setEcosystemPublishedAction(formData: FormData) {
 
 export async function saveCompanyAction(_prev: SaveState, formData: FormData): Promise<SaveState> {
   await requireAdmin();
+  let saved: Saved<unknown>;
   try {
-    await saveCompany(parsePayload(formData));
+    saved = await saveCompany(parsePayload(formData));
   } catch (error) {
     return failure(error);
   }
-  refreshSite();
-  redirect("/admin/details?saved=1");
+  refreshAfterSave();
+  redirect(`/admin/details?${savedQuery(saved)}`);
 }

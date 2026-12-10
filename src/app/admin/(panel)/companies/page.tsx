@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Flash } from "@/components/admin/Flash";
+import { SaveFeedback } from "@/components/admin/SaveFeedback";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { chipTone, ui } from "@/components/admin/styles";
 import { displayDomain } from "@/components/work/ProjectStage";
@@ -25,7 +25,7 @@ function Arrow({ up }: { up?: boolean }) {
 export default async function CompaniesPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
   const sp = await searchParams;
-  const projects = listAllProjects();
+  const projects = await listAllProjects();
 
   return (
     <>
@@ -38,7 +38,11 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
           </Link>
         }
       />
-      <Flash message={sp.deleted ? "Company deleted. It has been removed from the website." : null} />
+      <SaveFeedback
+        searchParams={sp}
+        saved={sp.saved === "deleted" ? "Company deleted." : sp.saved ? "Change saved." : null}
+        live={sp.saved === "deleted" ? "It has been removed from the website." : "It is live on the website."}
+      />
 
       {projects.length ? (
         <ol className="space-y-3" aria-label="Companies, in website order">

@@ -6,7 +6,8 @@ build stops and names the file and field.
 
 Companies (`projects/`), ecosystem profiles (`ecosystem/`) and `company.json` can also be
 edited in the admin area at `/admin` (see the main README › Admin area). It writes these same
-files, keeps them in this format and validates every save, so either way of editing is fine.
+files (on disk, or as commits to the GitHub repository), keeps them in this format and
+validates every save, so either way of editing is fine.
 
 After any edit by hand, run:
 

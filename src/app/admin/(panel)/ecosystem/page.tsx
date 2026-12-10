@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Flash } from "@/components/admin/Flash";
+import { SaveFeedback } from "@/components/admin/SaveFeedback";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { chipTone, ui } from "@/components/admin/styles";
 import { displayDomain } from "@/components/work/ProjectStage";
@@ -18,7 +18,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function EcosystemAdminPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
   const sp = await searchParams;
-  const entries = listAllEcosystem();
+  const entries = await listAllEcosystem();
 
   return (
     <>
@@ -31,7 +31,11 @@ export default async function EcosystemAdminPage({ searchParams }: { searchParam
           </Link>
         }
       />
-      <Flash message={sp.deleted ? "Profile deleted. It has been removed from the website." : null} />
+      <SaveFeedback
+        searchParams={sp}
+        saved={sp.saved === "deleted" ? "Profile deleted." : sp.saved ? "Change saved." : null}
+        live={sp.saved === "deleted" ? "It has been removed from the website." : "It is live on the website."}
+      />
 
       {entries.length ? (
         <ol className="space-y-3" aria-label="Ecosystem profiles, in website order">

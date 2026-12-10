@@ -4,7 +4,7 @@ import { capabilitiesFileSchema, ecosystemSchema, projectSchema, type Project } 
 
 import { normaliseUrl, projectReviewFields, slugify, type FieldErrors } from "./fields";
 import { cleanImage } from "./media";
-import { contentExists, deleteContent, readCollection, readContent, withContentLock, writeContent } from "./store";
+import { contentReader, transact, type ContentReader, type ContentTx, type PendingUpload, type Saved } from "./store";
 import { AdminInputError, asArray, at, blankToNull, cleanPairs, cleanStrings, truncate, zodFieldErrors } from "./validation";
 
 /**
@@ -15,13 +15,15 @@ import { AdminInputError, asArray, at, blankToNull, cleanPairs, cleanStrings, tr
 const file = (slug: string) => `projects/${slug}.json`;
 const isSlug = (slug: string) => /^[a-z0-9-]+$/.test(slug);
 
-export function listAllProjects(): Project[] {
-  return readCollection("projects", projectSchema).sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+export async function listAllProjects(content?: ContentReader): Promise<Project[]> {
+  const r = content ?? (await contentReader());
+  return (await r.readCollection("projects", projectSchema)).sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }
 
-export function getProjectForEdit(slug: string): Project | undefined {
-  if (!isSlug(slug) || !contentExists(file(slug))) return undefined;
-  return readContent(file(slug), projectSchema);
+export async function getProjectForEdit(slug: string, content?: ContentReader): Promise<Project | undefined> {
+  const r = content ?? (await contentReader());
+  if (!isSlug(slug) || !r.exists(file(slug))) return undefined;
+  return r.read(file(slug), projectSchema);
 }
 
 /** Starting point for a new company: hidden until it is ready to publish. */
@@ -66,11 +68,11 @@ function cleanPending(list: unknown): string[] {
 }
 
 /** Validates and saves a company. Returns the saved entry. */
-export function saveProject(raw: unknown, originalSlug: string | null): Promise<Project> {
-  return withContentLock(() => {
+export function saveProject(raw: unknown, originalSlug: string | null, uploads: PendingUpload[] = []): Promise<Saved<Project>> {
+  return transact(async (tx) => {
     const input: unknown = raw;
     const errors: FieldErrors = {};
-    const all = listAllProjects();
+    const all = await listAllProjects(tx);
     const existing = originalSlug ? all.find((p) => p.slug === originalSlug) : undefined;
     if (originalSlug && !existing) throw new AdminInputError({ form: "This company no longer exists. It may have been deleted." });
 
@@ -87,7 +89,7 @@ export function saveProject(raw: unknown, originalSlug: string | null): Promise<
     const summary = str(at(input, "summary"));
     if (!summary) errors.summary = "Write a one-sentence summary.";
 
-    const capabilityIds = new Set(readContent("capabilities.json", capabilitiesFileSchema).capabilities.map((c) => c.id));
+    const capabilityIds = new Set((await tx.read("capabilities.json", capabilitiesFileSchema)).capabilities.map((c) => c.id));
     const cs = at(input, "caseStudy");
     const media = at(input, "media");
     const pending = cleanPending(at(input, "review.pending"));
@@ -114,10 +116,10 @@ export function saveProject(raw: unknown, originalSlug: string | null): Promise<
         pattern: str(at(input, "theme.pattern")),
       },
       media: {
-        desktop: cleanImage(at(media, "desktop"), "media.desktop", errors),
-        mobile: cleanImage(at(media, "mobile"), "media.mobile", errors),
+        desktop: cleanImage(at(media, "desktop"), "media.desktop", errors, tx),
+        mobile: cleanImage(at(media, "mobile"), "media.mobile", errors, tx),
         gallery: asArray(at(media, "gallery"))
-          .map((img, i) => cleanImage(img, `media.gallery.${i}`, errors))
+          .map((img, i) => cleanImage(img, `media.gallery.${i}`, errors, tx))
           .filter((img): img is NonNullable<typeof img> => img !== null),
       },
       caseStudy: {
@@ -145,19 +147,19 @@ export function saveProject(raw: unknown, originalSlug: string | null): Promise<
     if (!parsed.success && !Object.keys(allErrors).length) Object.assign(allErrors, zodFieldErrors(parsed.error.issues));
     if (Object.keys(allErrors).length || !parsed.success) throw new AdminInputError(allErrors);
 
-    const saved = writeContent(file(slug), projectSchema, parsed.data);
+    const saved = tx.write(file(slug), projectSchema, parsed.data);
     if (originalSlug && originalSlug !== slug) {
-      deleteContent(file(originalSlug));
-      relinkEcosystem(originalSlug, slug);
+      tx.remove(file(originalSlug));
+      await relinkEcosystem(tx, originalSlug, slug);
     }
-    syncCapabilities(slug, originalSlug, saved.capabilities);
+    await syncCapabilities(tx, slug, originalSlug, saved.capabilities);
     return saved;
-  });
+  }, { message: (p) => `${originalSlug ? "Update" : "Add"} company: ${p.client}`, uploads });
 }
 
 /** Keeps each capability's list of related companies in step with the company's own choices. */
-function syncCapabilities(slug: string, previousSlug: string | null, selected: string[] | null) {
-  const data = readContent("capabilities.json", capabilitiesFileSchema);
+async function syncCapabilities(tx: ContentTx, slug: string, previousSlug: string | null, selected: string[] | null) {
+  const data = await tx.read("capabilities.json", capabilitiesFileSchema);
   let changed = false;
   for (const capability of data.capabilities) {
     const before = capability.relatedProjects.join("|");
@@ -171,44 +173,62 @@ function syncCapabilities(slug: string, previousSlug: string | null, selected: s
       changed = true;
     }
   }
-  if (changed) writeContent("capabilities.json", capabilitiesFileSchema, data);
+  if (changed) tx.write("capabilities.json", capabilitiesFileSchema, data);
 }
 
-function relinkEcosystem(previousSlug: string, slug: string | null) {
-  for (const entry of readCollection("ecosystem", ecosystemSchema)) {
+async function relinkEcosystem(tx: ContentTx, previousSlug: string, slug: string | null) {
+  for (const entry of await tx.readCollection("ecosystem", ecosystemSchema)) {
     if (entry.relatedProject === previousSlug) {
-      writeContent(`ecosystem/${entry.slug}.json`, ecosystemSchema, { ...entry, relatedProject: slug });
+      tx.write(`ecosystem/${entry.slug}.json`, ecosystemSchema, { ...entry, relatedProject: slug });
     }
   }
 }
 
-export function deleteProject(slug: string): Promise<void> {
-  return withContentLock(() => {
-    if (!isSlug(slug) || !contentExists(file(slug))) return;
-    deleteContent(file(slug));
-    syncCapabilities(slug, null, null);
-    relinkEcosystem(slug, null);
-  });
+export function deleteProject(slug: string): Promise<Saved<string | null>> {
+  return transact(
+    async (tx) => {
+      const project = await getProjectForEdit(slug, tx);
+      if (!project) return null;
+      tx.remove(file(slug));
+      await syncCapabilities(tx, slug, null, null);
+      await relinkEcosystem(tx, slug, null);
+      return project.client;
+    },
+    { message: (name) => `Delete company: ${name}` },
+  );
 }
 
 /** Moves a company one place up or down the running order used across the site. */
-export function moveProject(slug: string, direction: "up" | "down"): Promise<void> {
-  return withContentLock(() => {
-    const list = listAllProjects();
-    const i = list.findIndex((p) => p.slug === slug);
-    const j = direction === "up" ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j]!, list[i]!];
-    list.forEach((p, index) => {
-      if (p.order !== index + 1) writeContent(file(p.slug), projectSchema, { ...p, order: index + 1 });
-    });
-  });
+export function moveProject(slug: string, direction: "up" | "down"): Promise<Saved<string | null>> {
+  return transact(
+    async (tx) => {
+      const list = await listAllProjects(tx);
+      const i = list.findIndex((p) => p.slug === slug);
+      const j = direction === "up" ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= list.length) return null;
+      [list[i], list[j]] = [list[j]!, list[i]!];
+      list.forEach((p, index) => {
+        if (p.order !== index + 1) tx.write(file(p.slug), projectSchema, { ...p, order: index + 1 });
+      });
+      return list[j]!.client;
+    },
+    { message: (name) => `Reorder companies: move ${name} ${direction}` },
+  );
 }
 
-export function setProjectFlag(slug: string, flag: "published" | "featured", value: boolean): Promise<void> {
-  return withContentLock(() => {
-    const project = getProjectForEdit(slug);
-    if (!project || project[flag] === value) return;
-    writeContent(file(slug), projectSchema, { ...project, [flag]: value });
-  });
+export function setProjectFlag(slug: string, flag: "published" | "featured", value: boolean): Promise<Saved<string | null>> {
+  return transact(
+    async (tx) => {
+      const project = await getProjectForEdit(slug, tx);
+      if (!project) return null;
+      if (project[flag] !== value) tx.write(file(slug), projectSchema, { ...project, [flag]: value });
+      return project.client;
+    },
+    {
+      message: (name) =>
+        flag === "published"
+          ? `${value ? "Show" : "Hide"} ${name} on the website`
+          : `${value ? "Add" : "Remove"} ${name} ${value ? "to" : "from"} the home page`,
+    },
+  );
 }

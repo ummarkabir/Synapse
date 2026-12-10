@@ -48,7 +48,7 @@ See [CONTENT-REVIEW.md](./CONTENT-REVIEW.md) for everything awaiting sign-off.
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / serve it |
-| `npm run admin:setup` | Creates the admin login: asks for an email and password and writes `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET` to `.env.local`. See [Admin area](#admin-area). |
+| `npm run admin:setup` | Sets up the admin area: the login (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`) and, optionally, saving to GitHub (`ADMIN_GITHUB_*`), written to `.env.local`. See [Admin area](#admin-area). |
 | `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run content:check` | Validates `/content`, checks cross-references and lists every field awaiting confirmation. Add `-- --strict` to fail while anything is pending (use before launch). |
@@ -78,6 +78,10 @@ that it cannot send. See [`.env.example`](./.env.example) for a commented templa
 | `ADMIN_PASSWORD` | server | Alternative to the hash: a plain password, at least 12 characters in production. Ignored when a hash is set. |
 | `ADMIN_SESSION_SECRET` | server | Signs the admin session cookie. Required in production (32+ random characters). Changing it signs everyone out. |
 | `ADMIN_LOGIN_RATE_LIMIT` | server | Admin sign-in attempts per IP per 15 minutes. Default `10`. |
+| `ADMIN_GITHUB_REPO` | server | Save admin changes to this GitHub repository (`owner/name`) instead of to files. See [Saving to GitHub](#saving-to-github). |
+| `ADMIN_GITHUB_TOKEN` | server | Fine-grained access token for that repository, with **Contents: Read and write**. Secret. |
+| `ADMIN_GITHUB_BRANCH` | server | The branch to save to. Leave empty for the repository's default branch, which is usually the one the live site deploys from. |
+| `ADMIN_GITHUB_API_URL` | server | Only for GitHub Enterprise Server (`https://<host>/api/v3`) or testing. Default `https://api.github.com`. |
 
 The Content Security Policy in `next.config.ts` only allows Turnstile and Plausible origins
 when they are configured. Change `NEXT_PUBLIC_*` variables before building, because they are
@@ -182,43 +186,97 @@ A password-protected back office at **`/admin`** for the content that changes mo
 ### Setting it up
 
 ```bash
-npm run admin:setup   # choose the sign-in email and password (12+ characters)
+npm run admin:setup   # choose the sign-in email and password (12+ characters), and
+                      # optionally connect GitHub (see Saving to GitHub)
 npm run dev           # then open http://localhost:3000/admin
 ```
 
 `admin:setup` stores a hash of the password, never the password itself, in `.env.local`
-(which is not committed). Run it again to change the password. On a host, set the same
-three variables (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`) in its
-environment settings instead.
+(which is not committed). Run it again to change the password or the GitHub details; it
+offers to keep whatever is already set up. On a host, set the same variables
+(`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, and `ADMIN_GITHUB_*` if used)
+in its environment settings instead. At the end, `admin:setup` lists them and can show their
+values to copy across.
 
 ### How saving works
 
 The admin area edits the same JSON files in `/content` that the site is built from, so
-nothing is stored anywhere else and the files remain the source of truth:
+nothing is stored anywhere else and the files remain the source of truth. It saves them in
+one of two places (the sidebar's **Saves to** and the dashboard say which):
 
-- Every save is checked against the content schemas before it is written, and the file is
-  replaced in one step, so a half-written file can never reach the site. Problems are listed
-  at the top of the form with links to the fields.
-- Saved changes are live straight away: the affected pages, the sitemap and the Open Graph
-  images are regenerated on their next visit, with no rebuild.
+- **This copy's files** (the default): `/content` and `public/uploads/` on the machine the
+  site runs on. Changes are live straight away: the affected pages, the sitemap and the Open
+  Graph images are regenerated on their next visit, with no rebuild.
+- **GitHub**, when `ADMIN_GITHUB_REPO` is set: each change becomes one commit to the
+  repository, and the host rebuilds the live site from it. See
+  [Saving to GitHub](#saving-to-github).
+
+Either way:
+
+- Every save is checked against the content schemas first, and all the files a change
+  touches are saved together (in one commit on GitHub), so a half-made change can never
+  reach the site. Problems are listed at the top of the form with links to the fields.
 - New companies and profiles start **hidden**, so they can be completed before they appear.
 - Each field that is not yet confirmed has a **To confirm** switch. It sets `review.pending`,
   which drives review mode and `npm run content:check`, exactly as in hand-edited files.
-- Uploaded screenshots and logos (JPEG, PNG or WebP, up to 10 MB) are saved to
-  `public/uploads/`. Their dimensions are read from the file, and alt text is required.
+- Uploaded screenshots and logos (JPEG, PNG or WebP, up to 10 MB, or 4 MB when saving to
+  GitHub) are saved to `public/uploads/`. Their dimensions are read from the file, and alt
+  text is required. On GitHub, an upload is only committed if the change it belongs to is
+  saved.
+
+### Saving to GitHub
+
+With this set up, the admin area works on any host, including Vercel, and the live website
+updates itself: each save is committed to the repository, and the host deploys it like any
+other commit.
+
+1. **Create an access token** on GitHub, signed in as someone who can push to the
+   repository: your picture › **Settings** › **Developer settings** › **Personal access
+   tokens** › **Fine-grained tokens** › **Generate new token**.
+   - **Repository access:** *Only select repositories*, and choose this site's repository.
+   - **Permissions:** give **Contents** *Read and write* access (GitHub adds *Metadata:
+     Read-only* itself). Nothing else is needed.
+   - **Expiration:** pick a date and note it. When the token expires, saving stops with a
+     clear message until you replace `ADMIN_GITHUB_TOKEN`.
+   - Copy the token when it is shown; GitHub shows it only once.
+2. **On your computer**, run `npm run admin:setup` and answer *y* to "Save changes
+   straight to GitHub?". It asks for the repository (for example `Aako78/Synapse`) and the
+   token, checks them with GitHub (without changing anything), and asks which branch the
+   live site deploys from. Press Enter for the repository's default branch.
+3. **On the host**, add the variables `admin:setup` lists to its environment settings (on
+   Vercel: the project › **Settings** › **Environment Variables**), then redeploy so they
+   take effect. Make sure the host deploys the live site from the same branch the admin
+   area saves to (on Vercel, the production branch, normally the repository's default).
+
+What to expect:
+
+- Each save, delete, reorder or show/hide is **one commit**, with a message such as
+  "Update company: Fairmont Shark", by the token's owner. The confirmation links to it, and
+  the dashboard links to the list of recent changes.
+- The live website shows the change once the host has rebuilt it, usually within a few
+  minutes. The admin area itself shows the saved version straight away, and newly uploaded
+  images are served from GitHub until the rebuild finishes.
+- A copy of the site on your computer doesn't change when you save to GitHub, even if you
+  saved from it: download or pull the repository again to get the latest content.
+- If two people save at the same moment, the later change is reapplied on top of the
+  earlier one rather than overwriting it.
+- If GitHub refuses a save (an expired token, missing access, a protected branch, GitHub
+  being down), nothing is changed and the message says what to fix. Branches that only
+  accept changes through pull requests can't be saved to directly.
+- Every earlier version stays in the repository's history. To undo a change, edit it back
+  in the admin area.
 
 ### Where it can run
 
-Saving needs a **writable, persistent disk**, because the content lives in files:
-
-- **Your own computer** works out of the box. Edits change the files in `/content` and
-  `public/uploads`, which you then commit or upload with the rest of the site.
+- **Anywhere, saving to GitHub.** This is the way to edit the live site on Vercel and other
+  serverless hosts, whose files are read-only. See [Saving to GitHub](#saving-to-github).
+- **Your own computer, saving to files**, works out of the box. Edits change the files in
+  `/content` and `public/uploads`, which you then commit or upload with the rest of the site.
 - **A server or container with a persistent disk** (a VPS, or Render, Railway or Fly.io with
-  a volume) running `npm run build && npm start` can be edited live. Back up `/content` and
-  `public/uploads`, and don't let a redeploy from Git overwrite them.
-- **Serverless hosts with read-only files** (such as Vercel) can't save. The admin area
-  still opens there and explains why each save fails. Edit locally and redeploy instead, or
-  move content to a database or CMS (see [Moving to a CMS](#moving-to-a-cms)).
+  a volume) running `npm run build && npm start` can save to files and be edited live. Back
+  up `/content` and `public/uploads`, and don't let a redeploy from Git overwrite them.
+- **A serverless host saving to files** can't save: the admin area still opens there and
+  explains why each save fails.
 
 ### Security
 
@@ -230,6 +288,10 @@ Saving needs a **writable, persistent disk**, because the content lives in files
   Actions, which refuse cross-site requests. The upload route checks the session, the
   request's origin, the file's size and its real type (from its bytes, not its name).
 - Admin pages are `noindex` and disallowed in `robots.txt`.
+- The GitHub token is only used on the server and never reaches the browser. Limit it to
+  this one repository with Contents access only, and give it an expiry date. Uploads are
+  signed by the server, so only images uploaded through the admin area can be committed,
+  and only into `public/uploads/`.
 - There is one login. Share it only with people who should be able to change the live site.
 
 ## Contact form
@@ -364,8 +426,16 @@ npm run build && npm run test:e2e
   - editing on the server the script starts: edit a company with a screenshot upload, check
     the validation messages, then add, show, reorder and delete a company, edit an ecosystem
     profile and the contact email, and sign out. Each change is checked on the public pages
-    and in the sitemap. `content/` and `public/uploads/` are copied first and put back
-    afterwards. The script uses a throwaway login, so `.env.local` is not needed.
+    and in the sitemap. `content/`, `public/uploads/` and the server's page cache are copied
+    first and put back afterwards. The script uses a throwaway login, so `.env.local` is
+    not needed.
+  - saving to GitHub, against a stand-in for the GitHub API (`scripts/github-mock.mjs`) on a
+    second server: an edit with two uploads makes one commit holding only the image kept, a
+    change made at the same moment as someone else's is reapplied on top, adding and
+    deleting a company, the default branch (named with a slash), refused saves (no access,
+    bad token, missing branch, GitHub down) with their messages and axe, and that nothing on
+    this machine changed. The real GitHub is never contacted, and any `ADMIN_GITHUB_*`
+    settings in `.env.local` are ignored.
 
 Full-page screenshots are saved to `test-results/screens/` for visual review.
 
@@ -377,20 +447,22 @@ to include its signed-in admin screens. Nothing is edited on a server the script
 ## Deployment
 
 The site suits any Node.js host. The public site is tuned for Vercel: static pages, one
-serverless route and image optimisation. To save from the admin area on the live site, use a
-host with a persistent disk (see [Where it can run](#where-it-can-run)).
+serverless route and image optimisation. To save from the admin area on the live site, set
+up [Saving to GitHub](#saving-to-github), or use a host with a persistent disk (see
+[Where it can run](#where-it-can-run)).
 
 1. Set `NEXT_PUBLIC_SITE_URL` and at least one delivery provider. Also set `CONTACT_FORM_SECRET`.
 2. Run `npm run content:check -- --strict` and resolve everything pending. See CONTENT-REVIEW.md.
 3. Check that the Privacy Policy and Terms of Use have had legal review, and that the legal fields in `company.json` are complete.
-4. To use the admin area on the host, set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET`.
+4. To use the admin area on the host, set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET`, plus `ADMIN_GITHUB_REPO` and `ADMIN_GITHUB_TOKEN` to save to GitHub.
 5. Build and deploy. Security headers (CSP, HSTS, frame and referrer policies) are set in `next.config.ts`.
 
 ## Project structure
 
 ```
 content/                 JSON content (see content/README.md)
-scripts/                 content check, screenshot capture, end-to-end tests
+scripts/                 admin setup, content check, screenshot capture, end-to-end tests
+                         (with a stand-in GitHub API)
 src/app/
   (site)/                public pages, with the site navigation and footer
   admin/                 admin area: sign-in, dashboard, companies, ecosystem, details, upload route
@@ -407,7 +479,8 @@ src/components/
   sections/ ui/          shared building blocks
   visuals/               neural field, generative art, device frames, glyphs
 src/lib/
-  admin/                 admin auth, sessions, content store, uploads, validation, actions
+  admin/                 admin auth, sessions, content store (files or GitHub), uploads,
+                         validation, actions
   content/               schemas + loaders (the single content API)
   contact/               validation, token, rate limit, Turnstile, delivery
   motion/ visuals/       GSAP setup, hooks, neural renderer, art generator

@@ -5,10 +5,12 @@ import { Wordmark } from "@/components/brand/Logo";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { logoutAction } from "@/lib/admin/actions";
 import { requireAdmin } from "@/lib/admin/session";
+import { saveTarget } from "@/lib/admin/store";
 
 /** Signed-in admin frame: sidebar navigation and the working area. */
 export default async function AdminPanelLayout({ children }: { children: ReactNode }) {
   const session = await requireAdmin();
+  const target = await saveTarget();
   return (
     <div className="lg:grid lg:min-h-svh lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a href="#main" className="sr-only-focusable left-4 top-4 z-[80] rounded-full bg-carbon px-5 py-3 font-medium text-offwhite">
@@ -32,6 +34,12 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
             <p className="label text-mute">Signed in as</p>
             <p className="mt-1 truncate" title={session.email}>
               {session.email}
+            </p>
+          </div>
+          <div>
+            <p className="label text-mute">Saves to</p>
+            <p className="mt-1 truncate" title={target.kind === "github" ? [target.repo, target.branch].filter(Boolean).join(" · ") : undefined}>
+              {target.kind === "github" ? (target.branch ? `GitHub · ${target.branch}` : "GitHub") : "This copy’s files"}
             </p>
           </div>
           <p>

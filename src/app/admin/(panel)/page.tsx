@@ -6,8 +6,10 @@ import { chipTone, ui } from "@/components/admin/styles";
 import { getCompanyForEdit } from "@/lib/admin/company";
 import { listAllEcosystem } from "@/lib/admin/ecosystem";
 import { companyReviewFields, ecosystemReviewFields, projectReviewFields } from "@/lib/admin/fields";
+import { getGitHubSetting, repoUrl } from "@/lib/admin/github";
 import { listAllProjects } from "@/lib/admin/projects";
 import { requireAdmin } from "@/lib/admin/session";
+import { saveTarget, StoreError } from "@/lib/admin/store";
 import { cn } from "@/lib/cn";
 import type { Review } from "@/lib/content/schema";
 
@@ -15,11 +17,69 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 const pendingOf = (review: Review) => (review.status === "confirmed" ? [] : review.pending);
 
+/** Where changes go, in plain words, with any problem in the settings. */
+async function SavingNote({ problem }: { problem?: string | null }) {
+  const target = await saveTarget();
+  const setting = getGitHubSetting();
+  const issue = problem ?? (target.kind === "github" ? target.problem : null);
+  return (
+    <section
+      aria-labelledby="saving-title"
+      className={cn(ui.card, issue ? "border-2 border-[#b3261e] bg-[#fff6f5]" : "bg-paper-2/60")}
+      role={issue ? "alert" : undefined}
+    >
+      <h2 id="saving-title" className={cn("font-medium", issue && "text-[#8f1d17]")}>
+        {issue ? "Changes can’t be saved" : "How saving works"}
+      </h2>
+      {issue ? <p className="mt-2 text-[0.9375rem] leading-relaxed">{issue}</p> : null}
+      {target.kind === "github" ? (
+        <p className="mt-2 text-[0.875rem] leading-relaxed text-mute">
+          Changes are saved to GitHub, in <span className="font-mono text-carbon">{target.repo}</span> on{" "}
+          {target.branch ? (
+            <>
+              the <span className="font-mono text-carbon">{target.branch}</span> branch
+            </>
+          ) : (
+            "its default branch"
+          )}
+          , one commit per change (uploaded images included). Your host
+          rebuilds the live website from there, which usually takes a few minutes.
+          {setting?.ok ? (
+            <>
+              {" "}
+              <a href={`${repoUrl(setting.config)}/commits${target.branch ? `/${target.branch}` : ""}`} target="_blank" rel="noopener noreferrer" className="link-inline text-carbon">
+                See recent changes<span className="sr-only"> on GitHub (opens in a new tab)</span>
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : (
+        <p className="mt-2 text-[0.875rem] leading-relaxed text-mute">
+          Changes are written to the <span className="font-mono text-carbon">content</span> folder of this copy of the website, and uploads to{" "}
+          <span className="font-mono text-carbon">public/uploads</span>. They appear on this site straight away. To update another copy (for example
+          your live site), copy those folders across or redeploy from this one, or set the admin area up to save to GitHub.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default async function AdminDashboard() {
   await requireAdmin();
-  const projects = listAllProjects();
-  const ecosystem = listAllEcosystem();
-  const company = getCompanyForEdit();
+  let projects, ecosystem, company;
+  try {
+    [projects, ecosystem, company] = await Promise.all([listAllProjects(), listAllEcosystem(), getCompanyForEdit()]);
+  } catch (error) {
+    if (!(error instanceof StoreError)) throw error;
+    return (
+      <>
+        <PageHeader title="Dashboard" description="Manage the companies, ecosystem and details shown on the Synapse website." />
+        <div className="max-w-[44rem]">
+          <SavingNote problem={error.message} />
+        </div>
+      </>
+    );
+  }
 
   const shown = projects.filter((p) => p.published);
   const onHome = shown.filter((p) => p.featured);
@@ -124,16 +184,7 @@ export default async function AdminDashboard() {
             </Link>
           </section>
 
-          <section aria-labelledby="saving-title" className={cn(ui.card, "bg-paper-2/60")}>
-            <h2 id="saving-title" className="font-medium">
-              How saving works
-            </h2>
-            <p className="mt-2 text-[0.875rem] leading-relaxed text-mute">
-              Changes are written to the <span className="font-mono text-carbon">content</span> folder of this copy of the website, and uploads to{" "}
-              <span className="font-mono text-carbon">public/uploads</span>. They appear on this site straight away. To update another copy (for example
-              your live site), copy those folders across or redeploy from this one.
-            </p>
-          </section>
+          <SavingNote />
         </aside>
       </div>
     </>

@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { saveProjectAction } from "@/lib/admin/actions";
 import { projectReviewFields, slugify } from "@/lib/admin/fields";
-import { projectFilters, type Project } from "@/lib/content/schema";
+import { projectFilters, type MediaImage, type Project } from "@/lib/content/schema";
 import { cn } from "@/lib/cn";
 
 import { ProjectStage } from "@/components/work/ProjectStage";
@@ -26,6 +26,8 @@ type ProjectEditorProps = {
   originalSlug: string | null;
   capabilities: Option[];
   linkedEcosystem: { slug: string; name: string }[];
+  /** Largest image the server accepts, in bytes. */
+  uploadLimit: number;
 };
 
 const sections = [
@@ -75,10 +77,16 @@ const labels: Record<string, string> = {
 const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
 
 /** The draft as the website would render it, with placeholders for anything not filled in yet. */
-function previewOf(draft: Project): Project {
+function previewOf(draft: Project, previewSrc: (src: string) => string): Project {
   const t = draft.theme;
+  const image = (img: MediaImage | null): MediaImage | null => (img?.src ? { ...img, src: previewSrc(img.src) } : null);
   return {
     ...draft,
+    media: {
+      desktop: image(draft.media.desktop),
+      mobile: image(draft.media.mobile),
+      gallery: draft.media.gallery.map(image).filter((img): img is MediaImage => img !== null),
+    },
     title: draft.title || draft.client || "Company name",
     category: draft.category || "Category",
     theme: {
@@ -92,10 +100,11 @@ function previewOf(draft: Project): Project {
 }
 
 function StagePreview({ draft }: { draft: Project }) {
+  const { previewSrc } = useEditor();
   return (
     <div className="overflow-hidden rounded-[var(--radius-panel)] border border-line bg-white">
       <div className="pointer-events-none [&_[data-stage]]:rounded-none">
-        <ProjectStage project={previewOf(draft)} reveal={false} still aspect="aspect-[16/11]" />
+        <ProjectStage project={previewOf(draft, previewSrc)} reveal={false} still aspect="aspect-[16/11]" />
       </div>
       <p className="px-4 py-3 text-[0.8125rem] text-mute">Live preview of the stage shown on the home page and in Our Work.</p>
     </div>
@@ -245,7 +254,7 @@ function MediaFields() {
   );
 }
 
-export function ProjectEditor({ project, originalSlug, capabilities, linkedEcosystem }: ProjectEditorProps) {
+export function ProjectEditor({ project, originalSlug, capabilities, linkedEcosystem, uploadLimit }: ProjectEditorProps) {
   const isNew = !originalSlug;
   return (
     <EditorForm
@@ -255,6 +264,7 @@ export function ProjectEditor({ project, originalSlug, capabilities, linkedEcosy
       reviewFields={projectReviewFields}
       labels={labels}
       saveLabel={isNew ? "Create company" : "Save changes"}
+      uploadLimit={uploadLimit}
       aside={(d) => <Aside draft={d as unknown as Project} originalSlug={originalSlug} savedPublished={project.published} linkedEcosystem={linkedEcosystem} />}
     >
       <EditorSection id="company" title="Company" description="Who the work was for and what it was.">

@@ -7,6 +7,7 @@ import { ui } from "@/components/admin/styles";
 import { capabilityOptions } from "@/lib/admin/options";
 import { newProjectTemplate } from "@/lib/admin/projects";
 import { requireAdmin } from "@/lib/admin/session";
+import { maxUploadBytes } from "@/lib/admin/uploads";
 
 export const metadata: Metadata = { title: "Add a company" };
 
@@ -23,7 +24,13 @@ export default async function NewCompanyPage() {
         title="Add a company"
         description="New companies start hidden, so you can complete them before they appear on the website."
       />
-      <ProjectEditor project={newProjectTemplate()} originalSlug={null} capabilities={capabilityOptions()} linkedEcosystem={[]} />
+      <ProjectEditor
+        project={newProjectTemplate()}
+        originalSlug={null}
+        capabilities={await capabilityOptions()}
+        linkedEcosystem={[]}
+        uploadLimit={maxUploadBytes()}
+      />
     </>
   );
 }

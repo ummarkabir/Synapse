@@ -10,7 +10,7 @@ import { ui } from "../styles";
 import { getIn, useEditor } from "./context";
 import { ConfirmToggle, ErrorText } from "./fields";
 
-type UploadResult = { src: string; width: number; height: number } | { error: string };
+type UploadResult = { src: string; width: number; height: number; token?: string } | { error: string };
 
 async function upload(file: File, folder: "work" | "ecosystem"): Promise<UploadResult> {
   const body = new FormData();
@@ -18,9 +18,12 @@ async function upload(file: File, folder: "work" | "ecosystem"): Promise<UploadR
   body.append("folder", folder);
   try {
     const res = await fetch("/admin/upload", { method: "POST", body, credentials: "same-origin" });
-    const data = (await res.json().catch(() => ({}))) as Partial<{ src: string; width: number; height: number; error: string }>;
-    if (!res.ok || !data.src) return { error: data.error ?? "The upload failed. Please try again." };
-    return { src: data.src, width: data.width!, height: data.height! };
+    const data = (await res.json().catch(() => ({}))) as Partial<{ src: string; width: number; height: number; token: string; error: string }>;
+    if (!res.ok || !data.src) {
+      if (res.status === 413) return { error: "That image is too large for the server. Use a smaller file." };
+      return { error: data.error ?? "The upload failed. Please try again." };
+    }
+    return { src: data.src, width: data.width!, height: data.height!, token: data.token };
   } catch {
     return { error: "The upload failed. Check your connection and try again." };
   }
@@ -39,11 +42,12 @@ type ImageFieldProps = {
 };
 
 /**
- * Upload an image (JPEG, PNG or WebP). The file is stored straight away; the content entry
- * only changes when the form is saved.
+ * Upload an image (JPEG, PNG or WebP). The file is sent straight away; the content entry
+ * (and, when saving to GitHub, the repository) only changes when the form is saved.
  */
 export function ImageField({ path, label, hint, folder, confirm, altHint, shape = "wide", onRemove }: ImageFieldProps) {
-  const { draft, set, errors } = useEditor();
+  const { draft, set, errors, uploadLimit, addUpload, previewSrc } = useEditor();
+  const limitMb = Math.round(uploadLimit / 1024 / 1024);
   const image = getIn(draft, path) as MediaImage | null | undefined;
   const id = fieldId(path);
   const altId = fieldId(`${path}.alt`);
@@ -54,12 +58,17 @@ export function ImageField({ path, label, hint, folder, confirm, altHint, shape 
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    if (file.size > uploadLimit) {
+      setStatus({ busy: false, error: `Images must be ${limitMb} MB or smaller. This one is ${(file.size / 1024 / 1024).toFixed(1)} MB.` });
+      return;
+    }
     setStatus({ busy: true });
     const result = await upload(file, folder);
     if ("error" in result) {
       setStatus({ busy: false, error: result.error });
       return;
     }
+    addUpload(result.src, { preview: URL.createObjectURL(file), token: result.token });
     set(path, { src: result.src, width: result.width, height: result.height, alt: image?.alt ?? "" });
     setStatus({ busy: false, done: `Uploaded (${result.width} × ${result.height} pixels). Save to publish it.` });
   };
@@ -86,7 +95,7 @@ export function ImageField({ path, label, hint, folder, confirm, altHint, shape 
           {image?.src ? (
             // Admin preview of a just-uploaded file: next/image would need a rebuild to optimise it.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image.src} alt="" className={cn("size-full", shape === "square" ? "object-contain p-2" : "object-cover object-top")} />
+            <img src={previewSrc(image.src)} alt="" className={cn("size-full", shape === "square" ? "object-contain p-2" : "object-cover object-top")} />
           ) : (
             <span className="absolute inset-0 grid place-items-center px-3 text-center text-[0.75rem] text-mute">No image yet</span>
           )}
@@ -123,7 +132,7 @@ export function ImageField({ path, label, hint, folder, confirm, altHint, shape 
             ) : null}
           </div>
           <p id={statusId} role="status" className="text-[0.8125rem] text-mute">
-            {status.busy ? "Uploading…" : status.done ?? "JPEG, PNG or WebP, up to 10 MB."}
+            {status.busy ? "Uploading…" : status.done ?? `JPEG, PNG or WebP, up to ${limitMb} MB.`}
           </p>
           {status.error ? <ErrorText>{status.error}</ErrorText> : null}
           {error ? <ErrorText id={`${id}-error`}>{error}</ErrorText> : null}
