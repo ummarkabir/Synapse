@@ -57,7 +57,7 @@ export function ProcessPathway({ steps }: { steps: Step[] }) {
         <span data-fill className="process-fill absolute inset-0 origin-top bg-neural md:origin-left" />
       </span>
       {steps.map((step, i) => (
-        <li key={step.title} className="relative">
+        <li key={`${i}-${step.title}`} className="relative">
           <span
             data-node
             data-active="false"

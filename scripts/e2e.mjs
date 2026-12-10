@@ -12,7 +12,12 @@
  *   • exercises navigation, the mobile menu, the work filter, the capabilities accordion,
  *     the skip link, back-to-top, reduced motion, JavaScript-off rendering and the
  *     enquiry form (validation, prefill and a real submission);
- *   • saves full-page screenshots to test-results/screens for visual review.
+ *   • saves full-page screenshots to test-results/screens for visual review;
+ *   • tests the admin area: sign-in, access control, accessibility of every admin screen,
+ *     and (on the server it starts) editing, adding, showing, reordering and deleting a
+ *     company, uploading a screenshot, and editing an ecosystem profile and the contact
+ *     details, checking each change reaches the public pages. content/ and public/uploads
+ *     are copied first and put back afterwards, even if a check fails.
  *
  * Environment:
  *   E2E_BASE_URL          test an already-running server instead of starting one
@@ -20,10 +25,15 @@
  *                         confirmed submission with a reference; otherwise expect the
  *                         form to report honestly that the message was not sent
  *   E2E_SCREENSHOTS=0     skip screenshots
+ *   E2E_ADMIN_EMAIL /     sign-in details for the admin checks when testing E2E_BASE_URL
+ *   E2E_ADMIN_PASSWORD    (read-only there: nothing is edited on a server this script
+ *                         did not start)
  */
 import { spawn } from "node:child_process";
+import { randomBytes, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
@@ -56,6 +66,23 @@ function check(cond, where, msg) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Admin sign-in for the run. On a server this script starts, a throwaway login is
+ * injected through the environment (it takes precedence over .env.local).
+ */
+const ADMIN = process.env.E2E_BASE_URL
+  ? process.env.E2E_ADMIN_EMAIL && process.env.E2E_ADMIN_PASSWORD
+    ? { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD, canWrite: false }
+    : null
+  : { email: "e2e-admin@example.com", password: randomBytes(18).toString("base64url"), canWrite: true };
+
+/** Same format as src/lib/admin/password.ts. */
+function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+  return ["scrypt", 16384, 8, 1, salt.toString("base64url"), hash.toString("base64url")].join(":");
+}
+
 /* ------------------------------------------------------------------------ */
 /* Server                                                                   */
 /* ------------------------------------------------------------------------ */
@@ -73,7 +100,15 @@ async function startServer() {
   }
   const child = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(PORT)], {
     cwd: ROOT,
-    env: { CONTACT_RATE_LIMIT: "100", ...process.env, NODE_ENV: "production" },
+    env: {
+      CONTACT_RATE_LIMIT: "100",
+      ...process.env,
+      NODE_ENV: "production",
+      ADMIN_EMAIL: ADMIN.email,
+      ADMIN_PASSWORD_HASH: hashPassword(ADMIN.password),
+      ADMIN_SESSION_SECRET: randomBytes(32).toString("base64url"),
+      ADMIN_LOGIN_RATE_LIMIT: "100",
+    },
     stdio: ["ignore", "pipe", "pipe"],
     detached: true, // own process group, so stopping it also stops the next-server child
   });
@@ -305,8 +340,14 @@ async function statusChecks(base, routes) {
   await expect("/manifest.webmanifest", 200, "manifest");
   await expect("/icon.svg", 200, "svg");
   await expect("/apple-icon", 200, "image/png");
+  // Social images live in a route group, so Next gives their URLs a hash suffix:
+  // read each page's og:image tag and fetch whatever it points to.
   for (const r of ["/", "/about", "/solutions", "/work", "/contact", "/work/fairmont-shark", "/work/uvalid", "/work/stark", "/ecosystem/stark", "/ecosystem/uvalid"]) {
-    await expect(`${r === "/" ? "" : r}/opengraph-image`, 200, "image/png");
+    const html = await (await fetch(base + r)).text();
+    const og = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    if (!check(Boolean(og), r, "missing og:image")) continue;
+    const { pathname, search } = new URL(og.replaceAll("&amp;", "&"));
+    await expect(pathname + search, 200, "image/png");
   }
   const sitemap = await (await expect("/sitemap.xml", 200, "xml")).text();
   for (const r of routes) {
@@ -316,7 +357,7 @@ async function statusChecks(base, routes) {
   // Sections that are switched off must not be published.
   const site = JSON.parse(fs.readFileSync(path.join(ROOT, "content", "site.json"), "utf8"));
   for (const [section, enabled] of Object.entries(site.sections)) {
-    if (!enabled && fs.existsSync(path.join(ROOT, "src", "app", section))) await expect(`/${section}`, 404);
+    if (!enabled && fs.existsSync(path.join(ROOT, "src", "app", "(site)", section))) await expect(`/${section}`, 404);
   }
 
   const headers = (await fetch(base + "/")).headers;
@@ -660,9 +701,292 @@ async function apiChecks(base) {
 }
 
 /* ------------------------------------------------------------------------ */
+/* Admin                                                                    */
+/* ------------------------------------------------------------------------ */
+
+const ADMIN_PAGES = [
+  "/admin",
+  "/admin/companies",
+  "/admin/companies/fairmont-shark",
+  "/admin/companies/new",
+  "/admin/ecosystem",
+  "/admin/ecosystem/uvalid",
+  "/admin/ecosystem/new",
+  "/admin/details",
+];
+
+function listFiles(dir) {
+  return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(d.parentPath, d.name));
+}
+
+/** Copies content/ and notes public/uploads; the returned function puts both back. */
+function snapshotContent() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-e2e-"));
+  const content = path.join(ROOT, "content");
+  const uploads = path.join(ROOT, "public", "uploads");
+  fs.cpSync(content, path.join(tmp, "content"), { recursive: true });
+  const uploadsBefore = fs.existsSync(uploads) ? new Set(listFiles(uploads)) : null;
+  let restored = false;
+  return () => {
+    if (restored) return;
+    restored = true;
+    fs.rmSync(content, { recursive: true, force: true });
+    fs.cpSync(path.join(tmp, "content"), content, { recursive: true });
+    if (!uploadsBefore) fs.rmSync(uploads, { recursive: true, force: true });
+    else for (const f of listFiles(uploads)) if (!uploadsBefore.has(f)) fs.rmSync(f);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  };
+}
+
+const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, "content", rel), "utf8"));
+
+/** Polls until fn() is truthy (or the time runs out) and returns its last value. */
+async function until(fn, timeout = 10_000) {
+  const end = Date.now() + timeout;
+  let value = await fn();
+  while (!value && Date.now() < end) {
+    await wait(200);
+    value = await fn();
+  }
+  return value;
+}
+
+async function adminSignIn(page, base) {
+  await page.goto(base + "/admin/login", { waitUntil: "networkidle" });
+  await page.fill("#email", ADMIN.email);
+  await page.fill("#password", ADMIN.password);
+  await page.click("form button[type=submit]");
+  await page.waitForURL(base + "/admin", { timeout: 15_000 });
+}
+
+/** Access control that holds with no session at all. */
+async function adminGuards(base) {
+  const get = (p) => fetch(base + p, { redirect: "manual" });
+  for (const p of ["/admin", "/admin/companies", "/admin/companies/fairmont-shark", "/admin/details"]) {
+    const res = await get(p);
+    check(res.status === 307 && (res.headers.get("location") ?? "").includes("/admin/login"), `admin guard ${p}`, `signed-out visit got ${res.status} ${res.headers.get("location")}`);
+  }
+  const login = await get("/admin/login");
+  const html = await login.text();
+  check(login.status === 200, "/admin/login", `expected 200, got ${login.status}`);
+  check(/<meta name="robots" content="noindex, nofollow/.test(html), "/admin/login", "missing noindex robots meta");
+  const robots = await (await get("/robots.txt")).text();
+  // Local and preview builds disallow everything; the live site disallows /admin.
+  check(/^Disallow: \/(admin)?$/m.test(robots), "/robots.txt", "does not disallow /admin");
+
+  const png = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");
+  const upload = (headers) => {
+    const form = new FormData();
+    form.set("folder", "work");
+    form.set("file", new Blob([png], { type: "image/png" }), "x.png");
+    return fetch(base + "/admin/upload", { method: "POST", headers, body: form });
+  };
+  let res = await upload({ Origin: base });
+  check(res.status === 401, "admin upload", `signed-out upload got ${res.status}`);
+  res = await upload({ Origin: "https://evil.example" });
+  check(res.status === 403, "admin upload", `cross-origin upload got ${res.status}`);
+  res = await upload({});
+  check(res.status === 403, "admin upload", `upload without an Origin got ${res.status}`);
+
+  for (const p of ["/uploads/%2e%2e/%2e%2e/package.json", "/uploads/..%2f..%2fpackage.json", "/uploads/work/nothing-here.png", "/uploads/work/notes.txt"]) {
+    res = await get(p);
+    check(res.status === 404 || res.status === 400, `uploads ${p}`, `expected 404, got ${res.status}`);
+  }
+}
+
+/** Sign-in, then every admin screen at desktop and mobile: console, axe, overflow, noindex. */
+async function adminScreens(browser, base) {
+  for (const [name, opts] of [["desktop", VIEWPORTS.desktop], ["mobile", VIEWPORTS.mobile]]) {
+    const ctx = await browser.newContext({ ...opts, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    page.on("dialog", (d) => d.accept());
+    const where = `admin login (${name})`;
+    const flush = watchErrors(page, where);
+    await page.goto(base + "/admin/login", { waitUntil: "networkidle" });
+    await runAxe(page, where);
+    if (name === "desktop") {
+      await page.fill("#email", ADMIN.email);
+      await page.fill("#password", "not the password");
+      await page.click("form button[type=submit]");
+      const alert = page.locator("form [role=alert]");
+      await alert.waitFor({ timeout: 10_000 });
+      check(/don’t match/.test(await alert.innerText()), where, "wrong password did not show an error");
+      check(page.url().endsWith("/admin/login"), where, `wrong password navigated to ${page.url()}`);
+      check(await page.evaluate(() => document.activeElement?.getAttribute("role") === "alert"), where, "error message not focused");
+    }
+    flush();
+    await adminSignIn(page, base);
+
+    for (const p of ADMIN_PAGES) {
+      const w = `${p} (${name})`;
+      const f = watchErrors(page, w);
+      const res = await page.goto(base + p, { waitUntil: "networkidle" });
+      check(res?.status() === 200, w, `expected 200, got ${res?.status()}`);
+      check((await page.locator("h1").count()) === 1, w, "expected one h1");
+      check(
+        (await page.locator('meta[name="robots"]').getAttribute("content"))?.includes("noindex"),
+        w,
+        "missing noindex robots meta",
+      );
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(overflow <= 1, w, `horizontal overflow of ${overflow}px`);
+      await runAxe(page, w);
+      if (takeScreens) await page.screenshot({ path: path.join(SHOTS, `admin_${p.replace(/^\/admin\/?/, "").replace(/\//g, "_") || "dashboard"}-${name}.png`), fullPage: true });
+      f();
+    }
+    await ctx.close();
+  }
+}
+
+/** Editing on a server this script started: changes must reach the public pages. */
+async function adminEditing(browser, base) {
+  const ctx = await browser.newContext({ ...VIEWPORTS.desktop, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  const pub = await ctx.newPage();
+  const flush = watchErrors(page, "admin editing");
+  const save = () => page.locator('aside[aria-label="Save and preview"] button[type=submit]').click();
+  const pageHtml = async (p) => {
+    const res = await pub.goto(base + p, { waitUntil: "domcontentloaded" });
+    return { status: res?.status(), html: await pub.content() };
+  };
+
+  // A real screenshot to upload.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-e2e-img-"));
+  const image = path.join(tmp, "e2e-desktop.png");
+  await pub.goto(base + "/work", { waitUntil: "networkidle" });
+  await pub.screenshot({ path: image });
+
+  // The share image is drawn in the company's colours, so it must change with the accent.
+  const ogImage = async () => {
+    const html = await (await fetch(base + "/work/fairmont-shark")).text();
+    const url = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    if (!url) return null;
+    const { pathname, search } = new URL(url.replaceAll("&amp;", "&"));
+    return Buffer.from(await (await fetch(base + pathname + search)).arrayBuffer());
+  };
+  const ogBefore = await ogImage();
+
+  await adminSignIn(page, base);
+
+  // 1. Edit Fairmont Shark: summary, accent and a desktop screenshot.
+  const summary = "End-to-end test summary for Fairmont Shark.";
+  await page.goto(base + "/admin/companies/fairmont-shark", { waitUntil: "networkidle" });
+  await page.fill("#field-summary", summary);
+  await page.fill("#field-theme-accent", "#FFAA00");
+  const [up] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/admin/upload")),
+    page.setInputFiles("#field-media-desktop input[type=file]", image),
+  ]);
+  const uploaded = await up.json().catch(() => ({}));
+  check(up.status() === 200 && /^\/uploads\/work\/.+\.png$/.test(uploaded.src ?? ""), "admin upload", `got ${up.status()} ${JSON.stringify(uploaded)}`);
+  await page.locator("#field-media-desktop-alt").waitFor();
+  await save();
+  const summaryBox = page.locator('[role=alert][aria-labelledby="error-summary-title"]');
+  await summaryBox.waitFor({ timeout: 10_000 });
+  check(/Not saved yet/.test(await summaryBox.innerText()), "admin validation", "missing alt text was not reported");
+  check(await page.evaluate(() => document.activeElement?.getAttribute("aria-labelledby") === "error-summary-title"), "admin validation", "error summary not focused");
+  await summaryBox.locator("a").first().click();
+  check(await page.evaluate(() => document.activeElement?.id === "field-media-desktop-alt"), "admin validation", "error link did not focus the alt text field");
+  check(readJson("projects/fairmont-shark.json").summary !== summary, "admin validation", "invalid form was saved");
+  await page.fill("#field-media-desktop-alt", "Fairmont Shark website on a desktop screen");
+  await save();
+  await page.waitForURL(/\/admin\/companies\/fairmont-shark\?saved=1/, { timeout: 15_000 });
+  check(/Changes saved/.test(await page.locator("main [role=status]").first().innerText()), "admin save", "no saved message");
+  const fairmont = readJson("projects/fairmont-shark.json");
+  check(fairmont.summary === summary && fairmont.theme.accent === "#FFAA00" && fairmont.media.desktop?.src === uploaded.src, "admin save", `file not updated: ${JSON.stringify({ summary: fairmont.summary, accent: fairmont.theme.accent, desktop: fairmont.media.desktop })}`);
+
+  const file = await fetch(base + uploaded.src);
+  check(file.status === 200 && file.headers.get("content-type") === "image/png", "admin upload", `uploaded file served with ${file.status} ${file.headers.get("content-type")}`);
+  check((await pageHtml("/")).html.includes(summary), "admin save", "home page did not update");
+  const ogAfter = await ogImage();
+  check(Boolean(ogBefore && ogAfter && !ogBefore.equals(ogAfter)), "admin save", "Open Graph image did not change with the colours");
+  await pub.goto(base + "/work/fairmont-shark", { waitUntil: "networkidle" });
+  await scrollThrough(pub);
+  await pub.waitForLoadState("networkidle");
+  const shown = await pub.locator("img").evaluateAll((imgs, src) => imgs.filter((i) => decodeURIComponent(i.currentSrc).includes(src)).map((i) => i.naturalWidth), uploaded.src);
+  check(shown.length > 0 && shown.every((w) => w > 0), "admin save", `case study did not show the uploaded screenshot (${JSON.stringify(shown)})`);
+
+  // 2. Add a company: starts hidden, then shown, moved and deleted.
+  const name = "E2E Test Company";
+  const slug = "e2e-test-company";
+  await page.goto(base + "/admin/companies/new", { waitUntil: "networkidle" });
+  await save();
+  await summaryBox.waitFor();
+  const missing = await summaryBox.locator("li").allInnerTexts();
+  check(missing.length >= 3 && /Company name/.test(missing[0] ?? ""), "admin new company", `unexpected required-field errors ${JSON.stringify(missing)}`);
+  await page.fill("#field-client", name);
+  check((await page.inputValue("#field-slug")) === slug, "admin new company", "page address did not follow the name");
+  await page.fill("#field-category", "Web Development");
+  await page.fill("#field-summary", "A company added by the end-to-end tests.");
+  await page.getByRole("checkbox", { name: "Websites", exact: true }).check();
+  await save();
+  await page.waitForURL(new RegExp(`/admin/companies/${slug}\\?saved=new`), { timeout: 15_000 });
+  check(readJson(`projects/${slug}.json`).published === false, "admin new company", "new company is not hidden");
+  check((await pageHtml(`/work/${slug}`)).status === 404, "admin new company", "hidden company has a public page");
+
+  await page.goto(base + "/admin/companies", { waitUntil: "networkidle" });
+  const row = page.locator("li", { hasText: name });
+  await row.getByRole("button", { name: /^Show/ }).click();
+  await row.getByRole("button", { name: /^Hide/ }).waitFor({ timeout: 10_000 });
+  check((await pageHtml(`/work/${slug}`)).status === 200, "admin show", "shown company has no public page");
+  check((await pageHtml("/work")).html.includes(name), "admin show", "Our Work does not list the company");
+  check((await (await fetch(base + "/sitemap.xml")).text()).includes(`/work/${slug}</loc>`), "admin show", "sitemap does not list the company");
+
+  await page.getByRole("button", { name: `Move ${name} up` }).click();
+  const headings = page.locator('ol[aria-label^="Companies"] h2');
+  const order = await until(async () => {
+    const names = await headings.allInnerTexts();
+    return names.indexOf(name) === names.length - 2 ? names : null;
+  });
+  check(Boolean(order), "admin move", `unexpected order ${(await headings.allInnerTexts()).join(", ")}`);
+  const work = (await pageHtml("/work")).html;
+  check(work.indexOf(name) < work.indexOf("Stark Microfinance Bank"), "admin move", "Our Work order did not change");
+
+  await page.goto(base + `/admin/companies/${slug}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: `Delete ${name}…` }).click();
+  await page.getByRole("button", { name: "Yes, delete permanently" }).click();
+  await page.waitForURL(/\/admin\/companies\?deleted=1/, { timeout: 15_000 });
+  check(!fs.existsSync(path.join(ROOT, "content", "projects", `${slug}.json`)), "admin delete", "file still exists");
+  check((await pageHtml(`/work/${slug}`)).status === 404, "admin delete", "deleted company still has a page");
+  check(!(await (await fetch(base + "/sitemap.xml")).text()).includes(`/work/${slug}<`), "admin delete", "sitemap still lists the company");
+
+  // 3. Ecosystem profile and Synapse details.
+  const eco = "End-to-end test summary for UValid.";
+  await page.goto(base + "/admin/ecosystem/uvalid", { waitUntil: "networkidle" });
+  await page.fill("#field-summary", eco);
+  await save();
+  await page.waitForURL(/\/admin\/ecosystem\/uvalid\?saved=1/, { timeout: 15_000 });
+  check((await pageHtml("/ecosystem/uvalid")).html.includes(eco), "admin ecosystem", "profile page did not update");
+
+  await page.goto(base + "/admin/details", { waitUntil: "networkidle" });
+  await page.fill("#field-contact-email", "E2E@Example.com");
+  await save();
+  await page.waitForURL(/\/admin\/details\?saved=1/, { timeout: 15_000 });
+  check(readJson("company.json").contact.email === "e2e@example.com", "admin details", "email not saved in lower case");
+  check((await pageHtml("/about")).html.includes("mailto:e2e@example.com"), "admin details", "footer did not show the new email");
+
+  // 4. Sign out.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/admin\/login\?signedOut=1/, { timeout: 15_000 });
+  await page.goto(base + "/admin/companies");
+  check(page.url().includes("/admin/login"), "admin sign out", "still signed in after signing out");
+
+  flush();
+  await ctx.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+/* ------------------------------------------------------------------------ */
 
 if (takeScreens) fs.rmSync(SHOTS, { recursive: true, force: true });
 const server = await startServer();
+let restoreContent = null;
+process.once("SIGINT", () => {
+  restoreContent?.();
+  server.stop();
+  process.exit(130);
+});
 const browser = await chromium.launch();
 const started = Date.now();
 try {
@@ -688,9 +1012,23 @@ try {
   console.log("  ✓ contact form");
   await apiChecks(server.base);
   console.log("  ✓ contact API");
+  await adminGuards(server.base);
+  console.log("  ✓ admin access control");
+  if (ADMIN) {
+    await adminScreens(browser, server.base);
+    console.log("  ✓ admin sign-in + screens + axe (desktop, mobile)");
+  } else {
+    warn("admin", "set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to test the signed-in admin screens");
+  }
+  if (ADMIN?.canWrite) {
+    restoreContent = snapshotContent();
+    await adminEditing(browser, server.base);
+    console.log("  ✓ admin editing reaches the public site");
+  }
 } catch (err) {
   fail("runner", err.stack || String(err));
 } finally {
+  restoreContent?.();
   await browser.close();
   server.stop();
 }

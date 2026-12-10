@@ -20,6 +20,8 @@ type StageMotionProps = {
   /** Clip-path reveal tied to scroll (exhibits); off for page heroes. */
   reveal?: boolean;
   cursorLabel?: string;
+  /** No scroll-linked movement (e.g. the admin preview); the art is drawn straight away. */
+  still?: boolean;
 };
 
 /**
@@ -27,7 +29,7 @@ type StageMotionProps = {
  * On desktop a "View case study" marker follows the pointer inside the stage;
  * on touch devices the same call to action is always visible.
  */
-export function StageMotion({ href, background, children, className, reveal = true, cursorLabel = "View case study" }: StageMotionProps) {
+export function StageMotion({ href, background, children, className, reveal = true, cursorLabel = "View case study", still = false }: StageMotionProps) {
   const ref = useRef<HTMLAnchorElement & HTMLDivElement>(null);
   const cursorRef = useRef<HTMLSpanElement>(null);
 
@@ -39,7 +41,7 @@ export function StageMotion({ href, background, children, className, reveal = tr
       const play = () => el.setAttribute("data-art-play", "on");
       ScrollTrigger.create({ trigger: el, start: "top 75%", once: true, onEnter: play });
 
-      if (prefersReducedMotion()) {
+      if (still || prefersReducedMotion()) {
         play();
         return;
       }

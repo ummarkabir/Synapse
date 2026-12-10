@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getContactPage } from "@/lib/content";
 import { deliverEnquiry, deliveryConfigured, makeReference } from "@/lib/contact/deliver";
-import { clientIp, rateLimit } from "@/lib/contact/rate-limit";
+import { clientIp, isSameOrigin, rateLimit } from "@/lib/contact/rate-limit";
 import { buildEnquirySchema, fieldErrors } from "@/lib/contact/schema";
 import { issueFormToken, verifyFormToken } from "@/lib/contact/token";
 import { verifyTurnstile } from "@/lib/contact/turnstile";
@@ -37,9 +37,7 @@ export function GET() {
 /** Receives an enquiry, validates it, checks for abuse and delivers it. */
 export async function POST(request: Request) {
   // Same-origin only: reject cross-site form posts.
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (origin && host && new URL(origin).host !== host) return fail(403, "invalid_request");
+  if (!isSameOrigin(request.headers)) return fail(403, "invalid_request");
 
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > MAX_BODY_BYTES) return fail(413, "invalid_request");

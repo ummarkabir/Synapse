@@ -4,8 +4,9 @@ Marketing website for **Synapse**, an Independent Design & Technology Collective
 
 > _Intelligence by design._ — _Connecting ideas. Engineering possibilities._
 
-Built with Next.js (App Router), TypeScript, Tailwind CSS v4, GSAP and Lenis. Every page is
-statically generated. The only server route is the contact form API.
+Built with Next.js (App Router), TypeScript, Tailwind CSS v4, GSAP and Lenis. Every public page
+is statically generated. The server handles the contact form API and the password-protected
+[admin area](#admin-area), where the companies, ecosystem and business details are managed.
 
 ---
 
@@ -15,6 +16,7 @@ statically generated. The only server route is the contact form API.
 - [Scripts](#scripts)
 - [Environment variables](#environment-variables)
 - [Content](#content)
+- [Admin area](#admin-area)
 - [Contact form](#contact-form)
 - [SEO and analytics](#seo-and-analytics)
 - [Design system](#design-system)
@@ -46,6 +48,7 @@ See [CONTENT-REVIEW.md](./CONTENT-REVIEW.md) for everything awaiting sign-off.
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / serve it |
+| `npm run admin:setup` | Creates the admin login: asks for an email and password and writes `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET` to `.env.local`. See [Admin area](#admin-area). |
 | `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run content:check` | Validates `/content`, checks cross-references and lists every field awaiting confirmation. Add `-- --strict` to fail while anything is pending (use before launch). |
@@ -70,6 +73,11 @@ that it cannot send. See [`.env.example`](./.env.example) for a commented templa
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | public / server | Optional Cloudflare Turnstile challenge on the form. |
 | `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` | public | Enables Plausible (cookieless) analytics. |
 | `NEXT_PUBLIC_PLAUSIBLE_SRC` | public | Custom Plausible script URL (self-hosted or proxied). |
+| `ADMIN_EMAIL` | server | Admin sign-in email. The admin area stays locked until a login is set. |
+| `ADMIN_PASSWORD_HASH` | server | scrypt hash of the admin password, from `npm run admin:setup`. |
+| `ADMIN_PASSWORD` | server | Alternative to the hash: a plain password, at least 12 characters in production. Ignored when a hash is set. |
+| `ADMIN_SESSION_SECRET` | server | Signs the admin session cookie. Required in production (32+ random characters). Changing it signs everyone out. |
+| `ADMIN_LOGIN_RATE_LIMIT` | server | Admin sign-in attempts per IP per 15 minutes. Default `10`. |
 
 The Content Security Policy in `next.config.ts` only allows Turnstile and Plausible origins
 when they are configured. Change `NEXT_PUBLIC_*` variables before building, because they are
@@ -110,6 +118,8 @@ Optional fields left `null` or empty (contact details, stack, outcomes, live URL
 on the live site rather than shown empty. In review mode they show a placeholder instead.
 
 ### Adding a project
+
+The easiest way is the [admin area](#admin-area): **Companies → Add a company**. To do it by hand:
 
 1. Copy `content/projects/uvalid.json` to `content/projects/<slug>.json`. The file name must match `slug`.
 2. Fill in the fields. `order` controls position; `featured` puts it on the home page; `filters`
@@ -157,6 +167,70 @@ page explains every type, so visitors never infer ownership.
   `src/app/insights` and filter by kind.
 - **Careers** is reserved in `site.json`. No page exists yet; build one only when there are
   roles to publish.
+
+## Admin area
+
+A password-protected back office at **`/admin`** for the content that changes most:
+
+| Screen | What it manages |
+| --- | --- |
+| **Companies** | The companies Synapse works with: each one's stage on the home page ("Ideas made real") and in Our Work, and its case study page. Add, edit, show or hide, put on or take off the home page, reorder and delete. Edit the name, project details, live website, Our Work filters, related capabilities, stage colours and pattern, desktop and mobile screenshots, the whole case study, and search text. |
+| **Ecosystem** | Ecosystem profiles (UValid, Stark…): relationship, overview, features, logo, colours and related company. |
+| **Synapse details** | Taglines, summary, contact details, social profiles and the legal entity used by the Privacy Policy and Terms. |
+| **Dashboard** | Counts, and everything still marked "To confirm". |
+
+### Setting it up
+
+```bash
+npm run admin:setup   # choose the sign-in email and password (12+ characters)
+npm run dev           # then open http://localhost:3000/admin
+```
+
+`admin:setup` stores a hash of the password, never the password itself, in `.env.local`
+(which is not committed). Run it again to change the password. On a host, set the same
+three variables (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`) in its
+environment settings instead.
+
+### How saving works
+
+The admin area edits the same JSON files in `/content` that the site is built from, so
+nothing is stored anywhere else and the files remain the source of truth:
+
+- Every save is checked against the content schemas before it is written, and the file is
+  replaced in one step, so a half-written file can never reach the site. Problems are listed
+  at the top of the form with links to the fields.
+- Saved changes are live straight away: the affected pages, the sitemap and the Open Graph
+  images are regenerated on their next visit, with no rebuild.
+- New companies and profiles start **hidden**, so they can be completed before they appear.
+- Each field that is not yet confirmed has a **To confirm** switch. It sets `review.pending`,
+  which drives review mode and `npm run content:check`, exactly as in hand-edited files.
+- Uploaded screenshots and logos (JPEG, PNG or WebP, up to 10 MB) are saved to
+  `public/uploads/`. Their dimensions are read from the file, and alt text is required.
+
+### Where it can run
+
+Saving needs a **writable, persistent disk**, because the content lives in files:
+
+- **Your own computer** works out of the box. Edits change the files in `/content` and
+  `public/uploads`, which you then commit or upload with the rest of the site.
+- **A server or container with a persistent disk** (a VPS, or Render, Railway or Fly.io with
+  a volume) running `npm run build && npm start` can be edited live. Back up `/content` and
+  `public/uploads`, and don't let a redeploy from Git overwrite them.
+- **Serverless hosts with read-only files** (such as Vercel) can't save. The admin area
+  still opens there and explains why each save fails. Edit locally and redeploy instead, or
+  move content to a database or CMS (see [Moving to a CMS](#moving-to-a-cms)).
+
+### Security
+
+- The admin area stays locked until a login is configured. Passwords are checked in constant
+  time, and sign-in attempts are rate limited per IP address.
+- Sessions use a signed, `HttpOnly`, `SameSite=Strict` cookie scoped to `/admin` that lasts
+  12 hours. Changing the password or `ADMIN_SESSION_SECRET` ends every session.
+- Every admin page and action checks the session on the server. Forms use Next.js Server
+  Actions, which refuse cross-site requests. The upload route checks the session, the
+  request's origin, the file's size and its real type (from its bytes, not its name).
+- Admin pages are `noindex` and disallowed in `robots.txt`.
+- There is one login. Share it only with people who should be able to change the live site.
 
 ## Contact form
 
@@ -283,30 +357,47 @@ npm run build && npm run test:e2e
   - prefill from the URL, validation, the error summary and the loading state
   - a real submission
 - **Contact API:** honeypot, timing token, forged token, validation, origin and size limits.
+- **Admin area:**
+  - access control: signed-out redirects, upload origin and session checks, and safe upload paths
+  - sign-in, including a wrong password
+  - every admin screen at desktop and mobile widths: console errors, axe, overflow and `noindex`
+  - editing on the server the script starts: edit a company with a screenshot upload, check
+    the validation messages, then add, show, reorder and delete a company, edit an ecosystem
+    profile and the contact email, and sign out. Each change is checked on the public pages
+    and in the sitemap. `content/` and `public/uploads/` are copied first and put back
+    afterwards. The script uses a throwaway login, so `.env.local` is not needed.
 
 Full-page screenshots are saved to `test-results/screens/` for visual review.
 
 Set `E2E_EXPECT_DELIVERY=1` together with a delivery provider (for example `CONTACT_WEBHOOK_URL`
 pointing at a local receiver) to assert a confirmed submission and reference. Use
-`E2E_BASE_URL` to test a running deployment.
+`E2E_BASE_URL` to test a running deployment. Add `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`
+to include its signed-in admin screens. Nothing is edited on a server the script did not start.
 
 ## Deployment
 
-The site suits any Node.js host. It is tuned for Vercel: static pages, one serverless route,
-and image optimisation.
+The site suits any Node.js host. The public site is tuned for Vercel: static pages, one
+serverless route and image optimisation. To save from the admin area on the live site, use a
+host with a persistent disk (see [Where it can run](#where-it-can-run)).
 
 1. Set `NEXT_PUBLIC_SITE_URL` and at least one delivery provider. Also set `CONTACT_FORM_SECRET`.
 2. Run `npm run content:check -- --strict` and resolve everything pending. See CONTENT-REVIEW.md.
 3. Check that the Privacy Policy and Terms of Use have had legal review, and that the legal fields in `company.json` are complete.
-4. Build and deploy. Security headers (CSP, HSTS, frame and referrer policies) are set in `next.config.ts`.
+4. To use the admin area on the host, set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET`.
+5. Build and deploy. Security headers (CSP, HSTS, frame and referrer policies) are set in `next.config.ts`.
 
 ## Project structure
 
 ```
 content/                 JSON content (see content/README.md)
 scripts/                 content check, screenshot capture, end-to-end tests
-src/app/                 routes, metadata, OG images, sitemap/robots, contact API
+src/app/
+  (site)/                public pages, with the site navigation and footer
+  admin/                 admin area: sign-in, dashboard, companies, ecosystem, details, upload route
+  api/contact/           contact form API
+  uploads/               serves images uploaded through the admin area
 src/components/
+  admin/                 admin layout, editors and form fields
   brand/                 Synapse mark and wordmark
   contact/               enquiry form
   content/               review-mode helpers (Pending, ReviewBanner)
@@ -316,6 +407,7 @@ src/components/
   sections/ ui/          shared building blocks
   visuals/               neural field, generative art, device frames, glyphs
 src/lib/
+  admin/                 admin auth, sessions, content store, uploads, validation, actions
   content/               schemas + loaders (the single content API)
   contact/               validation, token, rate limit, Turnstile, delivery
   motion/ visuals/       GSAP setup, hooks, neural renderer, art generator

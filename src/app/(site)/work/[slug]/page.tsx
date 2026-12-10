@@ -24,7 +24,8 @@ export function generateStaticParams(): Params[] {
   return getProjects().map((p) => ({ slug: p.slug }));
 }
 
-export const dynamicParams = false;
+// Companies added in the admin area after a build are rendered on first request.
+export const dynamicParams = true;
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
@@ -39,7 +40,7 @@ function NumberedList({ items }: { items: string[] }) {
   return (
     <ol className="border-t border-line">
       {items.map((item, i) => (
-        <Reveal as="li" key={item} className="grid grid-cols-[3rem_1fr] gap-4 border-b border-line py-7 md:grid-cols-[5rem_1fr] md:py-9">
+        <Reveal as="li" key={`${i}-${item}`} className="grid grid-cols-[3rem_1fr] gap-4 border-b border-line py-7 md:grid-cols-[5rem_1fr] md:py-9">
           <span className="label pt-2 tabular-nums text-mute">{pad(i + 1)}</span>
           <p className="heading text-h4 max-w-[36ch]">{item}</p>
         </Reveal>
@@ -145,30 +146,36 @@ export default async function CaseStudyPage({ params }: { params: Promise<Params
       </section>
 
       {/* 2 — Overview */}
-      <section data-theme="light" className="py-24 md:py-36" aria-labelledby="overview-title">
-        <div className="shell grid-editorial gap-y-10">
-          <div className="col-span-12 lg:col-span-4">
-            <SectionLabel index={n()}>Overview</SectionLabel>
-            <h2 id="overview-title" className="sr-only">
-              Overview
-            </h2>
+      {cs.overview.company || cs.overview.project ? (
+        <section data-theme="light" className="py-24 md:py-36" aria-labelledby="overview-title">
+          <div className="shell grid-editorial gap-y-10">
+            <div className="col-span-12 lg:col-span-4">
+              <SectionLabel index={n()}>Overview</SectionLabel>
+              <h2 id="overview-title" className="sr-only">
+                Overview
+              </h2>
+            </div>
+            <div className="col-span-12 grid gap-12 md:grid-cols-2 lg:col-span-8">
+              {cs.overview.company ? (
+                <Reveal>
+                  <h3 className="label text-mute">The company</h3>
+                  <Pending review={r} field="caseStudy.overview.company">
+                    <p className="text-lead mt-4">{cs.overview.company}</p>
+                  </Pending>
+                </Reveal>
+              ) : null}
+              {cs.overview.project ? (
+                <Reveal delay={0.1}>
+                  <h3 className="label text-mute">The project</h3>
+                  <Pending review={r} field="caseStudy.overview.project">
+                    <p className="text-lead mt-4">{cs.overview.project}</p>
+                  </Pending>
+                </Reveal>
+              ) : null}
+            </div>
           </div>
-          <div className="col-span-12 grid gap-12 md:grid-cols-2 lg:col-span-8">
-            <Reveal>
-              <h3 className="label text-mute">The company</h3>
-              <Pending review={r} field="caseStudy.overview.company">
-                <p className="text-lead mt-4">{cs.overview.company}</p>
-              </Pending>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <h3 className="label text-mute">The project</h3>
-              <Pending review={r} field="caseStudy.overview.project">
-                <p className="text-lead mt-4">{cs.overview.project}</p>
-              </Pending>
-            </Reveal>
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       {/* 3 — Objectives */}
       {cs.objectives.length ? (
@@ -205,58 +212,66 @@ export default async function CaseStudyPage({ params }: { params: Promise<Params
       ) : null}
 
       {/* 5 — Contribution */}
-      <section data-theme="dark" className="pb-24 md:pb-36" aria-labelledby="contribution-title">
-        <div className="shell grid-editorial gap-y-10">
-          <div className="col-span-12 lg:col-span-4">
-            <SectionLabel index={n()}>Synapse&rsquo;s contribution</SectionLabel>
-            <SplitReveal id="contribution-title" className="heading text-h2 mt-6 max-w-[10ch]">
-              What we delivered.
-            </SplitReveal>
+      {cs.contribution.length || capabilities.length ? (
+        <section data-theme="dark" className={cs.challenges.length ? "pb-24 md:pb-36" : "py-24 md:py-36"} aria-labelledby="contribution-title">
+          <div className="shell grid-editorial gap-y-10">
+            <div className="col-span-12 lg:col-span-4">
+              <SectionLabel index={n()}>Synapse&rsquo;s contribution</SectionLabel>
+              <SplitReveal id="contribution-title" className="heading text-h2 mt-6 max-w-[10ch]">
+                What we delivered.
+              </SplitReveal>
+            </div>
+            <div className="col-span-12 lg:col-span-8">
+              {cs.contribution.length ? (
+                <Pending review={r} field="caseStudy.contribution">
+                  <dl className="grid border-t border-line md:grid-cols-2">
+                    {cs.contribution.map((c, i) => (
+                      <Reveal key={`${i}-${c.title}`} delay={i * 0.06} className="border-b border-line py-8 md:odd:border-r md:odd:pr-8 md:even:pl-8">
+                        <dt className="heading text-h3">{c.title}</dt>
+                        <dd className="mt-4 max-w-[34ch] text-mute">{c.body}</dd>
+                      </Reveal>
+                    ))}
+                  </dl>
+                </Pending>
+              ) : null}
+              {capabilities.length ? (
+                <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.9375rem] text-mute">
+                  <span className="label">Capabilities</span>
+                  {capabilities.map((c) => (
+                    <Link key={c.id} href={`/solutions#${c.id}`} className="link-inline text-fg">
+                      {c.title}
+                    </Link>
+                  ))}
+                </p>
+              ) : null}
+            </div>
           </div>
-          <div className="col-span-12 lg:col-span-8">
-            <Pending review={r} field="caseStudy.contribution">
-              <dl className="grid border-t border-line md:grid-cols-2">
-                {cs.contribution.map((c, i) => (
-                  <Reveal key={c.title} delay={i * 0.06} className="border-b border-line py-8 md:odd:border-r md:odd:pr-8 md:even:pl-8">
-                    <dt className="heading text-h3">{c.title}</dt>
-                    <dd className="mt-4 max-w-[34ch] text-mute">{c.body}</dd>
-                  </Reveal>
-                ))}
-              </dl>
-            </Pending>
-            {capabilities.length ? (
-              <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.9375rem] text-mute">
-                <span className="label">Capabilities</span>
-                {capabilities.map((c) => (
-                  <Link key={c.id} href={`/solutions#${c.id}`} className="link-inline text-fg">
-                    {c.title}
-                  </Link>
-                ))}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       {/* 6 — Approach */}
-      <section data-theme="light" className="py-24 md:py-36" aria-labelledby="approach-title">
-        <div className="shell">
-          <SectionLabel index={n()}>Design &amp; development approach</SectionLabel>
-          <div className="grid-editorial mt-8 items-end gap-y-8">
-            <SplitReveal id="approach-title" className="display text-h2 col-span-12 max-w-[14ch] lg:col-span-7">
-              From understanding to launch.
-            </SplitReveal>
-            <Pending review={r} field="caseStudy.approach" className="col-span-12 lg:col-span-5">
-              <Reveal>
-                <p className="max-w-[40ch] text-mute">{cs.approach.intro}</p>
-              </Reveal>
-            </Pending>
+      {cs.approach.intro || cs.approach.steps.length ? (
+        <section data-theme="light" className="py-24 md:py-36" aria-labelledby="approach-title">
+          <div className="shell">
+            <SectionLabel index={n()}>Design &amp; development approach</SectionLabel>
+            <div className="grid-editorial mt-8 items-end gap-y-8">
+              <SplitReveal id="approach-title" className="display text-h2 col-span-12 max-w-[14ch] lg:col-span-7">
+                From understanding to launch.
+              </SplitReveal>
+              <Pending review={r} field="caseStudy.approach" className="col-span-12 lg:col-span-5">
+                <Reveal>
+                  <p className="max-w-[40ch] text-mute">{cs.approach.intro}</p>
+                </Reveal>
+              </Pending>
+            </div>
+            {cs.approach.steps.length ? (
+              <div className="mt-16 md:mt-24">
+                <ProcessPathway steps={cs.approach.steps} />
+              </div>
+            ) : null}
           </div>
-          <div className="mt-16 md:mt-24">
-            <ProcessPathway steps={cs.approach.steps} />
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       {/* 7 — Desktop and mobile previews */}
       <section data-theme="dark" className="relative overflow-hidden py-24 md:py-36" style={{ backgroundColor: t.background, color: t.foreground }} aria-labelledby="previews-title">
@@ -308,7 +323,7 @@ export default async function CaseStudyPage({ params }: { params: Promise<Params
             <Pending review={r} field="caseStudy.features" className="mt-14 block md:mt-20">
               <ul className="grid border-t border-line md:grid-cols-3">
                 {cs.features.map((f, i) => (
-                  <Reveal as="li" key={f.title} delay={i * 0.06} className="border-b border-line py-8 md:border-b-0 md:border-r md:px-8 md:first:pl-0 md:last:border-r-0">
+                  <Reveal as="li" key={`${i}-${f.title}`} delay={i * 0.06} className="border-b border-line py-8 md:border-b-0 md:border-r md:px-8 md:first:pl-0 md:last:border-r-0">
                     <span className="label tabular-nums text-mute">{pad(i + 1)}</span>
                     <h3 className="heading text-h4 mt-8">{f.title}</h3>
                     <p className="mt-3 max-w-[32ch] text-mute">{f.body}</p>
@@ -328,8 +343,8 @@ export default async function CaseStudyPage({ params }: { params: Promise<Params
               <SectionLabel index={cs.stack.length ? n() : undefined}>Technology stack</SectionLabel>
               {cs.stack.length ? (
                 <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3">
-                  {cs.stack.map((s) => (
-                    <li key={s} className="heading text-h4">
+                  {cs.stack.map((s, i) => (
+                    <li key={`${i}-${s}`} className="heading text-h4">
                       {s}
                     </li>
                   ))}
@@ -344,8 +359,8 @@ export default async function CaseStudyPage({ params }: { params: Promise<Params
               <SectionLabel index={cs.outcomes.length ? n() : undefined}>Outcomes</SectionLabel>
               {cs.outcomes.length ? (
                 <dl className="mt-8 flex flex-col gap-8">
-                  {cs.outcomes.map((o) => (
-                    <div key={o.title}>
+                  {cs.outcomes.map((o, i) => (
+                    <div key={`${i}-${o.title}`}>
                       <dt className="heading text-h3">{o.title}</dt>
                       <dd className="mt-2 text-mute">{o.body}</dd>
                     </div>

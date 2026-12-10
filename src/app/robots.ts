@@ -9,6 +9,6 @@ import { absoluteUrl, siteUrl } from "@/lib/env";
 export default function robots(): MetadataRoute.Robots {
   const indexable = process.env.NEXT_PUBLIC_SITE_URL && !siteUrl.includes("localhost") && process.env.SITE_INDEXING !== "false";
   return indexable
-    ? { rules: [{ userAgent: "*", allow: "/", disallow: ["/api/"] }], sitemap: absoluteUrl("/sitemap.xml"), host: siteUrl }
+    ? { rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/admin"] }], sitemap: absoluteUrl("/sitemap.xml"), host: siteUrl }
     : { rules: [{ userAgent: "*", disallow: "/" }] };
 }

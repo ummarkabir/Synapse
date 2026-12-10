@@ -66,10 +66,12 @@ type ProjectStageProps = {
   className?: string;
   /** Override the stage aspect ratio. */
   aspect?: string;
+  /** Disable scroll-linked motion (admin preview). */
+  still?: boolean;
 };
 
 /** Layered exhibition of a project: signature art, desktop and mobile previews. */
-export function ProjectStage({ project, href, priority, reveal = true, className, aspect = "aspect-[4/5] sm:aspect-[16/11] lg:aspect-[16/9]" }: ProjectStageProps) {
+export function ProjectStage({ project, href, priority, reveal = true, className, aspect = "aspect-[4/5] sm:aspect-[16/11] lg:aspect-[16/9]", still }: ProjectStageProps) {
   const t = project.theme;
   const domain = displayDomain(project.liveUrl);
   return (
@@ -77,6 +79,7 @@ export function ProjectStage({ project, href, priority, reveal = true, className
       href={href}
       background={t.background}
       reveal={reveal}
+      still={still}
       className={cn(aspect, className)}
     >
       <SignatureArt pattern={t.pattern} seed={project.slug} foreground={t.foreground} accent={t.accent} />

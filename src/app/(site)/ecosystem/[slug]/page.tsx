@@ -22,7 +22,8 @@ export function generateStaticParams(): Params[] {
   return getEcosystem().map((e) => ({ slug: e.slug }));
 }
 
-export const dynamicParams = false;
+// Profiles added in the admin area after a build are rendered on first request.
+export const dynamicParams = true;
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
@@ -157,7 +158,7 @@ export default async function EcosystemProfilePage({ params }: { params: Promise
             {entry.features.length ? (
               <ul className="mt-14 grid border-t border-line md:mt-20 md:grid-cols-3">
                 {entry.features.map((f, i) => (
-                  <Reveal as="li" key={f.title} delay={i * 0.06} className="border-b border-line py-8 md:border-b-0 md:border-r md:px-8 md:first:pl-0 md:last:border-r-0">
+                  <Reveal as="li" key={`${i}-${f.title}`} delay={i * 0.06} className="border-b border-line py-8 md:border-b-0 md:border-r md:px-8 md:first:pl-0 md:last:border-r-0">
                     <span className="label tabular-nums text-mute">{String(i + 1).padStart(2, "0")}</span>
                     <h3 className="heading text-h4 mt-8">{f.title}</h3>
                     <p className="mt-3 max-w-[32ch] text-mute">{f.body}</p>

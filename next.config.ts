@@ -56,6 +56,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The idle "N" badge sits over the admin sidebar's Sign out button and the mobile save bar.
+  // Build and runtime errors still appear in development.
+  devIndicators: false,
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [640, 828, 1080, 1280, 1600, 1920, 2560],

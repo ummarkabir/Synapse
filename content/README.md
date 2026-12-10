@@ -4,7 +4,11 @@ All of the website's copy and structured data lives here. Pages read it at build
 validate it against `src/lib/content/schema.ts`. If a field is the wrong type or missing, the
 build stops and names the file and field.
 
-After any edit, run:
+Companies (`projects/`), ecosystem profiles (`ecosystem/`) and `company.json` can also be
+edited in the admin area at `/admin` (see the main README › Admin area). It writes these same
+files, keeps them in this format and validates every save, so either way of editing is fine.
+
+After any edit by hand, run:
 
 ```bash
 npm run content:check

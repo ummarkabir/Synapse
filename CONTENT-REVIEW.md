@@ -9,7 +9,8 @@ signed off as-is or replaced. Missing facts are left empty and hidden rather tha
 - **List them:** run `npm run content:check`.
 - **Gate a launch:** run `npm run content:check -- --strict`, which fails while anything is pending.
 
-When an item is confirmed, edit the JSON file and remove its path from `review.pending`.
+When an item is confirmed, switch off its **To confirm** toggle in the admin area (`/admin`),
+or edit the JSON file and remove its path from `review.pending`.
 
 ---
 
